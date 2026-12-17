@@ -1,0 +1,28 @@
+diff --git a/src/worker.test.ts b/src/worker.test.ts
+new file mode 100644
+--- /dev/null
++++ b/src/worker.test.ts
+@@ -0,0 +1,5 @@
++describe("safe", () => {
++  it("works", () => {
++    expect(1).toBe(1);
++  });
++});
+diff --git a/src/worker.ts b/src/worker.ts
+new file mode 100644
+--- /dev/null
++++ b/src/worker.ts
+@@ -0,0 +1,13 @@
++export async function fetchAll(urls: string[]) {
++  const results: Response[] = [];
++  for (const url of urls) {
++    results.push(await fetch(url));
++  }
++  return results;
++}
++
++export function parse(raw: string) {
++  try {
++    return JSON.parse(raw);
++  } catch (error) {}
++}

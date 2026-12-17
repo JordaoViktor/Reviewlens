@@ -1,0 +1,113 @@
+SHELL := /bin/bash
+.DEFAULT_GOAL := help
+
+API_DIR := apps/api
+WEB_DIR := apps/web
+SCANNER_DIR := apps/scanner
+VENV := .venv/bin
+COMPOSE := docker compose
+E2E_API_PORT ?= 8010
+
+.PHONY: help bootstrap up up-observability down clean-demo migrate seed demo-review worker dispatcher reconcile \
+	lint typecheck test test-unit test-integration test-security test-all test-e2e eval-fake eval-local eval-report mcp \
+	contracts check-contracts logs psql fmt
+
+help: ## Show available targets
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-20s %s\n", $$1, $$2}'
+
+bootstrap: ## Check local tooling and prepare .env
+	@command -v uv >/dev/null || (echo "uv is required: https://docs.astral.sh/uv/" && exit 1)
+	@command -v pnpm >/dev/null || (echo "pnpm is required" && exit 1)
+	@command -v node >/dev/null || (echo "node is required" && exit 1)
+	@command -v psql >/dev/null || (echo "psql/PostgreSQL client is required for local native mode" && exit 1)
+	@if [ ! -f .env ]; then cp .env.example .env && echo "Created .env from .env.example (review placeholders before real use)."; else echo ".env already exists."; fi
+	@echo "Tool versions:"; uv --version; node --version; pnpm --version
+	@echo "Next: make up (Docker demo) or native local mode: createdb reviewlens && make migrate && make seed"
+
+up: ## Start demo infrastructure with Docker Compose
+	$(COMPOSE) --profile demo up -d --build
+	@echo "API http://127.0.0.1:8000 - Web http://127.0.0.1:3000"
+
+up-observability: ## Start demo plus Prometheus/Grafana/OTel profile
+	$(COMPOSE) --profile demo --profile observability up -d --build
+
+down: ## Stop containers (preserves the PostgreSQL volume)
+	$(COMPOSE) down
+
+clean-demo: ## Stop containers and delete demo volumes (requires confirmation)
+	@read -p "This deletes the demo database volume. Type 'yes' to continue: " confirm; \
+	if [ "$$confirm" = "yes" ]; then $(COMPOSE) down -v; else echo "Aborted."; fi
+
+migrate: ## Apply Alembic migrations to DATABASE_URL
+	cd $(API_DIR) && $(VENV)/alembic upgrade head
+
+seed: ## Seed the demo workspace, account and fixture PRs
+	cd $(API_DIR) && $(VENV)/python -m reviewlens.cli seed
+
+demo-review: ## Run and verify a fixture review end-to-end
+	cd $(API_DIR) && $(VENV)/python -m reviewlens.cli demo-review
+
+worker: ## Run the durable queue worker (review + publishing)
+	cd $(API_DIR) && $(VENV)/python -m reviewlens.cli worker --queue all
+
+dispatcher: ## Run the transactional outbox dispatcher
+	cd $(API_DIR) && $(VENV)/python -m reviewlens.cli worker --queue dispatcher
+
+reconcile: ## Recover expired leases/stuck runs and purge expired artifacts
+	cd $(API_DIR) && $(VENV)/python -m reviewlens.cli reconcile
+
+lint: ## Ruff (backend) and ESLint (frontend)
+	cd $(API_DIR) && $(VENV)/ruff check src tests
+	cd $(WEB_DIR) && pnpm lint
+
+fmt: ## Auto-fix lint where safe
+	cd $(API_DIR) && $(VENV)/ruff check src tests --fix
+
+typecheck: ## mypy strict (backend) and tsc strict (frontend)
+	cd $(API_DIR) && $(VENV)/mypy src
+	cd $(WEB_DIR) && pnpm typecheck
+
+test: test-unit ## Alias for unit tests
+
+test-unit: ## Backend unit tests
+	cd $(API_DIR) && $(VENV)/pytest tests/unit -q
+
+test-integration: ## PostgreSQL/scanner integration tests
+	cd $(API_DIR) && $(VENV)/pytest tests/integration -q
+
+test-security: ## Auth, sandbox, webhook, injection and redaction regression tests
+	cd $(API_DIR) && $(VENV)/pytest tests/security -q
+
+test-all: ## Full backend test suite
+	cd $(API_DIR) && $(VENV)/pytest -q
+
+test-e2e: ## Build the web app and run Playwright browser scenarios
+	cd $(WEB_DIR) && API_INTERNAL_URL=http://127.0.0.1:$(E2E_API_PORT) pnpm build
+	cd $(WEB_DIR) && E2E_API_PORT=$(E2E_API_PORT) pnpm e2e
+
+eval-fake: ## Deterministic regression evaluation (static vs static+fake AI)
+	cd $(API_DIR) && $(VENV)/python -m reviewlens.evaluation.cli --provider fake --store
+
+eval-local: ## Optional local Ollama evaluation (skips AI comparison if unavailable)
+	cd $(API_DIR) && $(VENV)/python -m reviewlens.evaluation.cli --provider ollama --store
+
+eval-report: ## Print the latest evaluation report summary
+	$(API_DIR)/$(VENV)/python evals/runner/report.py
+
+mcp: ## Run the read-only MCP stdio server (requires MCP_READ_TOKEN)
+	cd $(API_DIR) && $(VENV)/python -m reviewlens.mcp.server
+
+contracts: ## Regenerate OpenAPI and TypeScript contract artifacts
+	$(API_DIR)/$(VENV)/python apps/api/scripts/export_openapi.py
+	cd $(WEB_DIR) && pnpm exec openapi-typescript ../../packages/contracts/openapi.json -o ../../packages/contracts/schema.d.ts
+
+check-contracts: ## Fail if committed contracts drift from the API
+	$(API_DIR)/$(VENV)/python apps/api/scripts/export_openapi.py
+	cd $(WEB_DIR) && pnpm exec openapi-typescript ../../packages/contracts/openapi.json -o ../../packages/contracts/schema.d.ts
+	git diff --exit-code -- packages/contracts || (echo "OpenAPI/TS contracts are stale; run 'make contracts'." && exit 1)
+
+logs: ## Follow Compose logs
+	$(COMPOSE) logs -f --tail=100
+
+psql: ## Open psql against the local native database
+	psql "$${DATABASE_URL:-postgresql://localhost:5432/reviewlens}"

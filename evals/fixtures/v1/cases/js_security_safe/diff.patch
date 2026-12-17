@@ -1,0 +1,29 @@
+diff --git a/src/widget.js b/src/widget.js
+new file mode 100644
+--- /dev/null
++++ b/src/widget.js
+@@ -0,0 +1,14 @@
++import crypto from "crypto";
++import { execFile } from "child_process";
++
++export function render(container, text) {
++  container.textContent = text;
++}
++
++export function strongHash(value) {
++  return crypto.createHash("sha256").update(value).digest("hex");
++}
++
++export function runCommand(command, args) {
++  return execFile(command, args);
++}
+diff --git a/src/widget.test.js b/src/widget.test.js
+new file mode 100644
+--- /dev/null
++++ b/src/widget.test.js
+@@ -0,0 +1,5 @@
++describe("safe", () => {
++  it("works", () => {
++    expect(1).toBe(1);
++  });
++});

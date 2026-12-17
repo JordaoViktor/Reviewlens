@@ -1,0 +1,21 @@
+{
+  "case_id": "py_ai_findings",
+  "labels": [
+    {
+      "category": "performance",
+      "end_line": 7,
+      "notes": "I/O inside loop",
+      "path": "app/worker.py",
+      "severity": "medium",
+      "start_line": 7
+    },
+    {
+      "category": "quality",
+      "end_line": 14,
+      "notes": "swallowed exception",
+      "path": "app/worker.py",
+      "severity": "medium",
+      "start_line": 14
+    }
+  ]
+}

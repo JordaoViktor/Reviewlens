@@ -1,0 +1,12 @@
+{
+  "base_files": [],
+  "description": "Held-out long TypeScript file with one issue near the end.",
+  "head_files": [
+    "src/long.test.ts",
+    "src/long.ts"
+  ],
+  "id": "ts_long_file",
+  "language": "typescript",
+  "renames": {},
+  "split": "heldout"
+}

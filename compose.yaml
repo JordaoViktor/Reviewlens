@@ -1,0 +1,205 @@
+# ReviewLens local Compose stack.
+# Demo profile is fully offline for review execution: no GitHub credentials or paid APIs.
+# `make up` starts `--profile demo`; `make up-observability` also starts Prometheus/Grafana/OTel.
+name: reviewlens
+
+x-api-env: &api-env
+  APP_ENV: ${APP_ENV:-local}
+  DEMO_MODE: ${DEMO_MODE:-true}
+  DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://reviewlens:local-demo-password@postgres:5432/reviewlens}
+  REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+  APP_SESSION_SECRET: ${APP_SESSION_SECRET:-local-demo-session-secret-change-me-0123456789}
+  PREVIEW_SIGNING_KEY: ${PREVIEW_SIGNING_KEY:-}
+  SESSION_TTL_MINUTES: ${SESSION_TTL_MINUTES:-60}
+  COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  ALLOWED_ORIGINS: '["http://localhost:3000","http://127.0.0.1:3000"]'
+  GITHUB_ENABLED: ${GITHUB_ENABLED:-false}
+  GITHUB_APP_ID: ${GITHUB_APP_ID:-}
+  GITHUB_PRIVATE_KEY_PATH: ${GITHUB_PRIVATE_KEY_PATH:-}
+  GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
+  GITHUB_API_VERSION: ${GITHUB_API_VERSION:-2022-11-28}
+  PUBLISHING_ENABLED: ${PUBLISHING_ENABLED:-false}
+  LLM_PROVIDER: ${LLM_PROVIDER:-fake}
+  OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+  OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:4b}
+  MCP_READ_TOKEN: ${MCP_READ_TOKEN:-}
+  REVIEW_RETENTION_DAYS: ${REVIEW_RETENTION_DAYS:-30}
+  SCANNER_SERVICE_URL: ${SCANNER_SERVICE_URL:-http://scanner:9000}
+  SCANNER_SERVICE_TOKEN: ${SCANNER_SERVICE_TOKEN:-local-scanner-internal-token-change-me}
+  SCANNER_TIMEOUT_SECONDS: ${SCANNER_TIMEOUT_SECONDS:-60}
+  SCANNER_CONCURRENCY: ${SCANNER_CONCURRENCY:-4}
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+  OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-reviewlens-api}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  BROKER_MODE: ${BROKER_MODE:-postgres}
+  EMBEDDED_WORKER: "false"
+  DEMO_ADMIN_EMAIL: ${DEMO_ADMIN_EMAIL:-demo@reviewlens.local}
+  DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-}
+
+services:
+  postgres:
+    image: postgres:16.6-alpine
+    environment:
+      POSTGRES_USER: reviewlens
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-demo-password}
+      POSTGRES_DB: reviewlens
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reviewlens -d reviewlens"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [backend]
+    # Database port stays internal to the Compose network by default.
+
+  redis:
+    image: redis:7.4.2-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [backend]
+
+  api:
+    profiles: [demo]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment: *api-env
+    command: ["/app/.venv/bin/uvicorn", "reviewlens.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+    networks: [backend]
+    read_only: false
+
+  dispatcher:
+    profiles: [demo]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment: *api-env
+    command: ["/app/.venv/bin/python", "-m", "reviewlens.cli", "worker", "--queue", "dispatcher"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      api:
+        condition: service_started
+    networks: [backend]
+
+  worker:
+    profiles: [demo]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      <<: *api-env
+      WORKER_METRICS_PORT: "9100"
+    command: ["/app/.venv/bin/python", "-m", "reviewlens.cli", "worker", "--queue", "all"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      scanner:
+        condition: service_healthy
+    networks: [backend, scanner-net]
+    expose:
+      - "9100"
+
+  scanner:
+    profiles: [demo]
+    build:
+      context: .
+      dockerfile: apps/scanner/Dockerfile
+    environment:
+      SCANNER_SERVICE_TOKEN: ${SCANNER_SERVICE_TOKEN:-local-scanner-internal-token-change-me}
+      SCANNER_TIMEOUT_SECONDS: ${SCANNER_TIMEOUT_SECONDS:-60}
+      SCANNER_CONCURRENCY: ${SCANNER_CONCURRENCY:-4}
+      SCANNER_SCRATCH_DIR: /tmp/scanner-scratch
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 1g
+    cpus: 1.0
+    networks: [scanner-net]
+    expose:
+      - "9000"
+
+  web:
+    profiles: [demo]
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        API_INTERNAL_URL: http://api:8000
+    environment:
+      API_INTERNAL_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_started
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks: [backend]
+
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.1.0
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+    networks: [backend]
+    depends_on: [api]
+
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:11.5.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-local-demo-grafana-password}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3001:3000"
+    networks: [backend]
+    depends_on: [prometheus]
+
+  otel-collector:
+    profiles: [observability]
+    image: otel/opentelemetry-collector-contrib:0.120.0
+    command: ["--config=/etc/otel/collector.yaml"]
+    volumes:
+      - ./infra/otel/collector.yaml:/etc/otel/collector.yaml:ro
+    networks: [backend]
+
+  jaeger:
+    profiles: [observability]
+    image: jaegertracing/all-in-one:1.65.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "127.0.0.1:16686:16686"
+    networks: [backend]
+
+volumes:
+  postgres-data:
+
+networks:
+  backend:
+    driver: bridge
+  scanner-net:
+    driver: bridge
+    internal: true

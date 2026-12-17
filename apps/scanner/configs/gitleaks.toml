@@ -1,0 +1,42 @@
+title = "ReviewLens trusted secret rules"
+[[rules]]
+id = "aws_access_key"
+description = "AWS Access Key"
+regex = '''\bAKIA[0-9A-Z]{16}\b'''
+tags = ["secret", "aws"]
+
+[[rules]]
+id = "github_token"
+description = "GitHub Token"
+regex = '''\bgh[pousr]_[A-Za-z0-9]{20,}\b'''
+tags = ["secret", "github"]
+
+[[rules]]
+id = "github_pat"
+description = "GitHub Fine-Grained Personal Access Token"
+regex = '''\bgithub_pat_[A-Za-z0-9_]{20,}\b'''
+tags = ["secret", "github"]
+
+[[rules]]
+id = "slack_token"
+description = "Slack Token"
+regex = '''\bxox[baprs]-[A-Za-z0-9-]{10,}\b'''
+tags = ["secret", "slack"]
+
+[[rules]]
+id = "google_api_key"
+description = "Google API Key"
+regex = '''\bAIza[0-9A-Za-z_-]{35}\b'''
+tags = ["secret", "google"]
+
+[[rules]]
+id = "stripe_key"
+description = "Stripe API Key"
+regex = '''\bsk_(?:live|test)_[0-9A-Za-z]{16,}\b'''
+tags = ["secret", "stripe"]
+
+[[rules]]
+id = "private_key"
+description = "Private Key"
+regex = '''-----BEGIN [A-Z ]*PRIVATE KEY-----'''
+tags = ["secret", "private-key"]

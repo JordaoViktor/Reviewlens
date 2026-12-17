@@ -1,2 +1,205 @@
-# Reviewlens
-Local-first AI-powered code review platform with Python, FastAPI, GitHub Apps, LangGraph, static analysis, MCP and Next.js.
+# ReviewLens
+
+Local-first, evidence-grounded code review platform. ReviewLens combines deterministic static
+analysis with optional local LLM agents, validates every finding against the exact reviewed
+snapshot, produces a durable review dashboard, and publishes GitHub feedback only after an explicit
+human-approved preview.
+
+Python 3.12 · FastAPI · PostgreSQL · durable outbox/jobs · Tree-sitter · Semgrep/Bandit/Ruff/ESLint/Gitleaks ·
+LangGraph + Ollama · read-only MCP · Next.js · Playwright.
+
+## Status
+
+Portfolio-grade reference implementation with a complete offline demo. The local demo requires no
+GitHub credentials and no paid inference API. Real GitHub App integration and publishing are opt-in
+and were validated against a stub client, not a live installation (see `docs/verification.md`).
+
+![Workspace overview](docs/screenshots/overview.png)
+
+## What it does
+
+- Ingests a fixture PR, an imported bounded unified diff, or a verified GitHub App `pull_request` webhook.
+- Fetches an immutable snapshot at the exact base/head SHAs and parses the unified diff with strict
+  path validation and line mapping.
+- Runs deterministic scanners in an isolated, network-restricted subprocess/service boundary:
+  Tree-sitter symbol context plus Python AST rules, JavaScript/TypeScript rules, built-in secret
+  detection, Ruff, Bandit, Semgrep (when installed), ESLint and Gitleaks.
+- Optionally enriches findings with a LangGraph pipeline (security, performance, quality, testing
+  agents) backed by a deterministic fake provider or a pinned local Ollama model. Every AI candidate
+  is schema-validated, evidence-checked, redacted and bounded; AI never publishes and never blocks a
+  merge by default.
+- Persists runs, scanner diagnostics, agent provenance, findings and decisions with tenant isolation
+  and an append-only audit trail.
+- Computes a deterministic quality gate: `pass`, `fail` or `inconclusive` (never a silent pass on
+  incomplete coverage).
+- Renders a Next.js dashboard with a read-only Monaco diff, accessible unified hunks, finding filters,
+  reviewer decisions and an expiring publication preview.
+- Publishes only an explicitly approved `COMMENT` review to GitHub, bound to the reviewed head SHA,
+  with idempotency keys, anchor validation and ambiguous-outcome reconciliation.
+- Exposes read-only MCP tools (`list_repositories`, `get_review_status`, `list_findings`,
+  `get_finding`, `get_review_summary`, `get_quality_gate`) over stdio with a narrowly scoped token.
+
+## Architecture
+
+```mermaid
+flowchart TD
+  GH[GitHub App webhook] --> API[FastAPI ingress and REST API]
+  UI[Next.js dashboard] --> API
+  API --> DB[(PostgreSQL)]
+  DB --> OUT[Outbox dispatcher]
+  OUT --> Q[(Durable queue: Postgres jobs / Celery+Redis)]
+  Q --> W[Worker: review orchestration]
+  W --> F[Authorized snapshot fetcher]
+  F --> P[Diff parser and Tree-sitter]
+  P --> S[Isolated scanner service]
+  P --> A[LangGraph optional agents]
+  A --> L[Local Ollama or fake provider]
+  S --> V[Validation and aggregation]
+  A --> V
+  V --> DB
+  DB --> G[Deterministic gate evaluator]
+  G --> DB
+  API --> PUB[Human-approved publishing worker]
+  PUB --> GH2[GitHub COMMENT review]
+  MCP[Read-only MCP server] --> API
+  API --> O[Prometheus / OpenTelemetry]
+  W --> O
+```
+
+The analysis worker has no GitHub write credential. Broker messages carry identifiers only, never
+repository content or tokens. See `docs/architecture.md` for details and ADRs.
+
+## Quickstart (no paid services)
+
+Prerequisites: Python 3.12, [uv](https://docs.astral.sh/uv/), Node 24, [pnpm](https://pnpm.io/),
+PostgreSQL 14+ running locally, and `psql`.
+
+```bash
+make bootstrap
+createdb reviewlens
+make migrate
+make seed                 # prints the local demo password and writes demo-credentials.txt
+make demo-review          # runs a fixture review end-to-end and verifies real findings
+```
+
+Then start the API and dashboard in separate terminals (native local mode with an embedded worker):
+
+```bash
+cd apps/api
+DATABASE_URL=postgresql+psycopg://localhost:5432/reviewlens EMBEDDED_WORKER=true \
+  .venv/bin/uvicorn reviewlens.api.app:app --host 127.0.0.1 --port 8000
+
+cd apps/web
+pnpm install
+API_INTERNAL_URL=http://127.0.0.1:8000 pnpm dev
+```
+
+Open http://127.0.0.1:3000 and sign in with the credentials from `demo-credentials.txt`. The demo
+banner confirms that no GitHub requests are made and publishing is disabled.
+
+Alternatively, `make up` starts the Docker Compose demo profile (API, web, dispatcher, worker,
+restricted scanner, PostgreSQL, Redis). Docker was not available in the verification environment, so
+the Compose path is documented but marked unverified in `docs/verification.md`.
+
+## Optional GitHub App
+
+1. Register a GitHub App with metadata read, contents read and pull requests read (add pull requests
+   write only if you will publish; checks write only for Check Runs).
+2. Set `GITHUB_ENABLED=true`, `GITHUB_APP_ID`, `GITHUB_PRIVATE_KEY_PATH` (mounted secret),
+   `GITHUB_WEBHOOK_SECRET`, and `PUBLISHING_ENABLED=true` when you are ready to publish.
+3. Point the webhook at an HTTPS tunnel to `POST /webhooks/github`. The handler verifies the exact raw
+   body with HMAC-SHA256, rejects replay/conflicting deliveries, records a payload digest and enqueues
+   work in the same transaction.
+
+The private key is never needed by the scanner and is never sent to the model. See
+`docs/github-app.md`.
+
+## Optional local Ollama
+
+```bash
+ollama pull qwen3:4b
+make eval-local                 # bounded local evaluation (slow with CPU/Metal; use --cases for a subset)
+```
+
+`make eval-local` reports the real model name/digest and falls back to a clearly labeled skipped AI
+comparison when the model is unavailable. A full 12-case run with `qwen3:4b` exceeded 20 minutes in
+the verification environment; `--cases 2` completed with `precision=1.0 recall=1.0` and
+`invariants.passed=true` (see `docs/evaluation.md`).
+
+## MCP usage
+
+```bash
+# create a read-only token for the demo workspace
+cd apps/api && .venv/bin/python -m reviewlens.cli create-read-token --name mcp-read
+
+export REVIEWLENS_API_URL=http://127.0.0.1:8000
+export MCP_READ_TOKEN=<printed token>
+.venv/bin/python -m reviewlens.mcp.server            # stdio transport; stdout is protocol only
+```
+
+Sample Claude Code / Cursor configuration (verify current client syntax before use):
+
+```json
+{
+  "mcpServers": {
+    "reviewlens": {
+      "command": "/absolute/path/to/apps/api/.venv/bin/python",
+      "args": ["-m", "reviewlens.mcp.server"],
+      "env": {
+        "REVIEWLENS_API_URL": "http://127.0.0.1:8000",
+        "MCP_READ_TOKEN": "<your read-only token>"
+      }
+    }
+  }
+}
+```
+
+## Tests and evaluation
+
+```bash
+make lint typecheck      # Ruff + ESLint, mypy strict + tsc strict
+make test-unit           # domain, diff, evidence, gate, scanners, agents, GitHub client, MCP client
+make test-integration    # PostgreSQL, jobs/outbox, webhooks, publishing, evaluation, migrations
+make test-security       # auth, tenancy, CSRF, webhook, sandbox, redaction, prompt injection
+make test-e2e            # Playwright demo flows (builds the web app first)
+make eval-fake           # deterministic static vs static+fake-AI comparison
+make eval-report         # latest evaluation summary
+```
+
+Measured results are recorded in `docs/verification.md` and `docs/evaluation.md`. No coverage, CI or
+security badge is claimed without evidence.
+
+## Security model
+
+- Reviewed repository content is untrusted data. ReviewLens never executes repository code, never
+  runs PR tests or installs PR dependencies, and never clones with submodules or hooks.
+- Scanner subprocesses receive a minimal environment with no application secrets, fixed argv, no
+  shell, bounded output, hard deadlines, scratch-directory confinement and path/symlink validation.
+- Secrets are redacted before persistence, display and model prompts. Evidence digests are computed on
+  redacted evidence.
+- GitHub publishing is `COMMENT` only, requires a signed expiring preview bound to the exact head SHA
+  and selected fingerprints, is revalidated at execution, and is idempotent. Ambiguous network outcomes
+  are reconciled by a unique marker; unresolved outcomes are marked `unknown` for operator review.
+- Tenant reads and writes are scoped by the authenticated principal's workspace; cross-tenant access
+  by ID returns 404. Cookie authentication is protected by CSRF; API tokens are read-only.
+- Demo mode is disabled outside local/development environments and never publishes.
+
+See `docs/threat-model.md` and `SECURITY.md`.
+
+## Known limitations
+
+- Docker Compose, the Celery/Redis broker path, live GitHub App calls and live GitHub publishing were
+  not executable in the verification environment and are documented as unverified.
+- Semgrep was not installed locally; its adapter is implemented and reported as `unavailable` in
+  diagnostics instead of reporting zero findings.
+- ESLint handles JavaScript; TypeScript files are covered by the built-in `js_basic` rules and are
+  recorded as not configured for ESLint.
+- The AI evaluation with a real local model is slow; the fake provider is the deterministic CI path.
+- Test-gap and performance AI findings are heuristics, not measured coverage or benchmarks.
+- ReviewLens does not prove the absence of vulnerabilities, does not replace human review, and does not
+  auto-approve or merge.
+
+## License
+
+MIT for original project code. Third-party tools, rules and model weights retain their own licenses;
+see `THIRD_PARTY_NOTICES.md`.

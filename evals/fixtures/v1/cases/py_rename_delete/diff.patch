@@ -1,0 +1,24 @@
+diff --git a/pkg/old.py b/pkg/new.py
+similarity index 90%
+rename from pkg/old.py
+rename to pkg/new.py
+--- a/pkg/old.py
++++ b/pkg/new.py
+@@ -1,2 +1,2 @@
+ def helper(value: int) -> int:
+-    return value + 1
++    return value + 2
+diff --git a/pkg/remove.py b/pkg/remove.py
+deleted file mode 100644
+--- a/pkg/remove.py
++++ /dev/null
+@@ -1,2 +0,0 @@
+-def obsolete() -> None:
+-    return None
+diff --git a/tests/test_new.py b/tests/test_new.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_new.py
+@@ -0,0 +1,2 @@
++def test_safe():
++    assert True

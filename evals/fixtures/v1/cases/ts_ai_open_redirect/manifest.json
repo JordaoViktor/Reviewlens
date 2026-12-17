@@ -1,0 +1,12 @@
+{
+  "base_files": [],
+  "description": "TypeScript PR with a request-derived redirect target.",
+  "head_files": [
+    "src/nav.test.ts",
+    "src/nav.ts"
+  ],
+  "id": "ts_ai_open_redirect",
+  "language": "typescript",
+  "renames": {},
+  "split": "dev"
+}

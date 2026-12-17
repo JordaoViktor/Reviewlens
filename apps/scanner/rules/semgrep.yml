@@ -1,0 +1,44 @@
+rules:
+  - id: python.http-missing-timeout
+    languages: [python]
+    severity: WARNING
+    message: HTTP request has no explicit timeout
+    metadata:
+      reviewlens_rule_id: python.http-missing-timeout
+      reviewlens_category: reliability
+      reviewlens_severity: medium
+      reviewlens_confidence: high
+      reviewlens_title: HTTP request has no explicit timeout
+      reviewlens_suggestion: Set an explicit timeout appropriate to the service.
+    patterns:
+      - pattern-either:
+          - pattern: requests.$METHOD(...)
+          - pattern: httpx.$METHOD(...)
+      - pattern-not: requests.$METHOD(..., timeout=..., ...)
+      - pattern-not: httpx.$METHOD(..., timeout=..., ...)
+  - id: python.subprocess-shell
+    languages: [python]
+    severity: ERROR
+    message: subprocess call uses shell=True
+    metadata:
+      reviewlens_rule_id: python.subprocess-shell
+      reviewlens_category: security
+      reviewlens_severity: high
+      reviewlens_confidence: high
+      reviewlens_title: subprocess called with shell=True
+      reviewlens_suggestion: Pass an argument list and keep shell=False.
+    pattern: subprocess.$FN(..., shell=True, ...)
+  - id: js.dangerous-eval
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Dynamic JavaScript evaluation
+    metadata:
+      reviewlens_rule_id: js.dangerous-eval
+      reviewlens_category: security
+      reviewlens_severity: high
+      reviewlens_confidence: high
+      reviewlens_title: Dynamic JavaScript evaluation
+      reviewlens_suggestion: Avoid dynamic evaluation; parse or validate input explicitly.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)

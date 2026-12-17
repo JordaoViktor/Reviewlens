@@ -1,0 +1,12 @@
+{
+  "base_files": [],
+  "description": "Safe JavaScript variant using textContent, SHA-256 and execFile.",
+  "head_files": [
+    "src/widget.js",
+    "src/widget.test.js"
+  ],
+  "id": "js_security_safe",
+  "language": "javascript",
+  "renames": {},
+  "split": "dev"
+}

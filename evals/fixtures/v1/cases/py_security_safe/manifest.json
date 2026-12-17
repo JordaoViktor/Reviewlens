@@ -1,0 +1,12 @@
+{
+  "base_files": [],
+  "description": "Safe Python variant using timeouts, safe loaders, SHA-256 and parameters.",
+  "head_files": [
+    "app/safe.py",
+    "tests/test_safe.py"
+  ],
+  "id": "py_security_safe",
+  "language": "python",
+  "renames": {},
+  "split": "dev"
+}

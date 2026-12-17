@@ -1,0 +1,10 @@
+{
+  "name": "reviewlens-scanner-js",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Trusted pinned ESLint config for the ReviewLens scanner image",
+  "type": "module",
+  "devDependencies": {
+    "eslint": "9.17.0"
+  }
+}

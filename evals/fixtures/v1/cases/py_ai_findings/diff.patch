@@ -1,0 +1,27 @@
+diff --git a/app/worker.py b/app/worker.py
+new file mode 100644
+--- /dev/null
++++ b/app/worker.py
+@@ -0,0 +1,15 @@
++import requests
++
++
++def fetch_all(urls):
++    results = []
++    for url in urls:
++        results.append(requests.get(url, timeout=5))
++    return results
++
++
++def parse_safely(raw):
++    try:
++        return int(raw)
++    except Exception:
++        pass
+diff --git a/tests/test_worker.py b/tests/test_worker.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_worker.py
+@@ -0,0 +1,2 @@
++def test_safe():
++    assert True

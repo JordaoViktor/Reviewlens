@@ -1,0 +1,37 @@
+{
+  "case_id": "js_security_bad",
+  "labels": [
+    {
+      "category": "security",
+      "end_line": 5,
+      "notes": "innerHTML",
+      "path": "src/widget.js",
+      "severity": "medium",
+      "start_line": 5
+    },
+    {
+      "category": "security",
+      "end_line": 9,
+      "notes": "eval",
+      "path": "src/widget.js",
+      "severity": "high",
+      "start_line": 9
+    },
+    {
+      "category": "security",
+      "end_line": 13,
+      "notes": "md5 createHash",
+      "path": "src/widget.js",
+      "severity": "medium",
+      "start_line": 13
+    },
+    {
+      "category": "security",
+      "end_line": 17,
+      "notes": "child_process exec",
+      "path": "src/widget.js",
+      "severity": "high",
+      "start_line": 17
+    }
+  ]
+}

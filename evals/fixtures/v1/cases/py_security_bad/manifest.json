@@ -1,0 +1,12 @@
+{
+  "base_files": [],
+  "description": "Python PR with multiple deterministic security and reliability issues.",
+  "head_files": [
+    "app/security.py",
+    "tests/test_security.py"
+  ],
+  "id": "py_security_bad",
+  "language": "python",
+  "renames": {},
+  "split": "dev"
+}

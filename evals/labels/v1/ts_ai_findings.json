@@ -1,0 +1,21 @@
+{
+  "case_id": "ts_ai_findings",
+  "labels": [
+    {
+      "category": "performance",
+      "end_line": 4,
+      "notes": "fetch inside loop",
+      "path": "src/worker.ts",
+      "severity": "medium",
+      "start_line": 4
+    },
+    {
+      "category": "quality",
+      "end_line": 12,
+      "notes": "empty catch",
+      "path": "src/worker.ts",
+      "severity": "medium",
+      "start_line": 12
+    }
+  ]
+}
