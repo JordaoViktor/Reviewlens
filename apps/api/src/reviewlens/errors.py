@@ -59,3 +59,18 @@ class ValidationError(ReviewLensError):
 
 class PublishingError(ReviewLensError):
     code = "publishing_error"
+
+
+class RateLimitExceeded(ReviewLensError):
+    code = "rate_limited"
+    retryable = False
+
+    def __init__(
+        self,
+        message: str = "Too many requests",
+        *,
+        retry_after: int = 60,
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(message, details=details)
+        self.retry_after = max(1, retry_after)

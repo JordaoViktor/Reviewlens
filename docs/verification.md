@@ -15,8 +15,8 @@ Environment used for verification (macOS, Apple Silicon):
 | `uv sync --all-groups` (`apps/api`) | Dependencies resolved and installed |
 | `alembic upgrade head` | Initial migration applied; 21 tables created |
 | `ruff check src tests` | All checks passed |
-| `mypy src` | Success: no issues in 73 source files |
-| `pytest -q` | 113 passed |
+| `mypy src` | Success: no issues in 74 source files |
+| `pytest -q` | 120 passed |
 | `python -m reviewlens.cli seed` | Demo workspace, 3 repositories and 5 fixture PRs created |
 | `python -m reviewlens.cli demo-review` | Run `completed`, gate `fail`, 6 merged findings (4 high, 1 medium, 1 low), 4 AI agents completed, merged sources from Python AST/Ruff/Bandit/Gitleaks |
 | `python -m reviewlens.evaluation.cli --provider fake --store` | 12 cases; static precision 1.0 / recall 0.7222; static+fake-AI precision 1.0 / recall 1.0; invariants passed; stored an `evaluation_runs` row |
@@ -25,6 +25,10 @@ Environment used for verification (macOS, Apple Silicon):
 | `pnpm test` (`apps/web`) | 16 tests passed |
 | `pnpm build` (`apps/web`) | Production build succeeded; 8 routes generated |
 | `pnpm e2e` (`apps/web`) | 3 Playwright tests passed (login, full demo review with diff/triage/preview, import/settings/evaluations/mobile, logout redirect) |
+| MCP stdio integration test | Real subprocess handshake (`initialize`, `list_tools`, read-only annotations, `call_tool`) over stdio passed |
+| Rate limiting tests | Review requests and webhook deliveries return `429` with `Retry-After`; read-only tokens share a read limiter |
+| Workspace switcher test | Session workspace switch changes tenant scope and respects the role in the new workspace |
+| Retention/diff limit tests | Policy `retention_days` purges eligible runs; import and GitHub fetch enforce `MAX_DIFF_BYTES` |
 | `python apps/api/scripts/export_openapi.py` + `openapi-typescript` | `packages/contracts/openapi.json` and `schema.d.ts` generated |
 
 Screenshots in `docs/screenshots/` were captured by the passing Playwright run after real review data
@@ -46,6 +50,14 @@ existed.
 - **Scanner network egress**: the application-level boundary is tested (minimal environment, fixed
   argv, timeouts, confined scratch). Kernel/network-namespace isolation is only provided by the
   Compose scanner network, which was not executable here.
+
+## Residual unverified items after hardening
+
+- Docker Compose stack, container network isolation and Grafana provisioning (no Docker daemon).
+- Celery+Redis transport (Redis unavailable; PostgreSQL broker verified).
+- Live GitHub App/publishing (fake client and mocked transport only).
+- Semgrep binary (adapter implemented; unavailable locally).
+- OpenTelemetry export with a running collector.
 
 ## Security checks exercised
 

@@ -28,6 +28,12 @@ Celery tasks with Redis (not verified in the local environment; see `docs/verifi
 - `GET /metrics` — Prometheus metrics; set `METRICS_TOKEN` to require a bearer token.
 - Structured JSON logs include request/run IDs, stage, duration and status; secrets and full diffs are
   never logged.
+- In-process sliding-window rate limits apply to login, webhooks, review/preview requests, publish and
+  read-only API/MCP tokens (`WEBHOOK_RATE_LIMIT_PER_MINUTE`, `REVIEW_RATE_LIMIT_PER_MINUTE`,
+  `PUBLISH_RATE_LIMIT_PER_MINUTE`, `READ_TOKEN_RATE_LIMIT_PER_MINUTE`). Single-node only; use a shared
+  limiter for multi-replica deployments.
+- Policy `retention_days` is applied per run during retention purge, falling back to
+  `REVIEW_RETENTION_DAYS`; `MAX_DIFF_BYTES` bounds imported and fetched diffs.
 
 ## Maintenance
 

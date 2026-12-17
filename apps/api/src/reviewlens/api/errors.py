@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from reviewlens.api.middleware import error_response
-from reviewlens.errors import ReviewLensError
+from reviewlens.errors import RateLimitExceeded, ReviewLensError
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +54,16 @@ def install_exception_handlers(app: FastAPI) -> None:
             exc.message,
             details=exc.details,
             headers=exc.headers,
+        )
+
+    @app.exception_handler(RateLimitExceeded)
+    async def rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+        del request
+        return error_response(
+            429,
+            "rate_limited",
+            exc.message[:200],
+            headers={"Retry-After": str(exc.retry_after)},
         )
 
     @app.exception_handler(ReviewLensError)

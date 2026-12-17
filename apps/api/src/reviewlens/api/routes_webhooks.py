@@ -18,6 +18,7 @@ from reviewlens.api.errors import APIError
 from reviewlens.api.schemas import WebhookResponse
 from reviewlens.application.services import add_audit, create_review_run
 from reviewlens.infrastructure import models
+from reviewlens.infrastructure.ratelimit import limiter
 from reviewlens.infrastructure.telemetry import WEBHOOK_EVENTS
 
 logger = logging.getLogger(__name__)
@@ -76,6 +77,13 @@ async def github_webhook(
     if not settings.github_enabled or not settings.github_webhook_secret:
         WEBHOOK_EVENTS.labels(label, "not_configured").inc()
         raise APIError(503, "webhook_not_configured", "GitHub webhook ingress is not configured.")
+    client_host = request.client.host if request.client else "unknown"
+    limiter.check(
+        "webhook",
+        client_host,
+        settings.webhook_rate_limit_per_minute,
+        message="Webhook rate limit exceeded.",
+    )
     if not signature_header.startswith("sha256="):
         WEBHOOK_EVENTS.labels(label, "signature_invalid").inc()
         add_audit(

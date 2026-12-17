@@ -69,6 +69,10 @@ class Settings(BaseSettings):
     outbox_max_attempts: int = 5
     preview_ttl_seconds: int = 600
     login_rate_limit_per_minute: int = 5
+    webhook_rate_limit_per_minute: int = 240
+    review_rate_limit_per_minute: int = 30
+    publish_rate_limit_per_minute: int = 10
+    read_token_rate_limit_per_minute: int = 240
     otel_exporter_otlp_endpoint: str = ""
     otel_service_name: str = "reviewlens-api"
     metrics_token: str = ""

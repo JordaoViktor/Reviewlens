@@ -387,6 +387,13 @@ async def demo_import(
 ) -> dict[str, Any]:
     if not settings.demo_mode:
         raise APIError(403, "demo_disabled", "Demo import is disabled outside demo mode.")
+    if len(body.diff.encode("utf-8")) > settings.max_diff_bytes:
+        raise APIError(
+            413,
+            "payload_too_large",
+            "Unified diff exceeds the configured MAX_DIFF_BYTES limit.",
+            details={"max_diff_bytes": settings.max_diff_bytes},
+        )
     base_map: dict[str, str] = {}
     head_map: dict[str, str] = {}
     for target, entries in ((base_map, body.base_files), (head_map, body.head_files)):

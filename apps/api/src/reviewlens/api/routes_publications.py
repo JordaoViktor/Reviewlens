@@ -25,6 +25,7 @@ from reviewlens.api.schemas import (
 )
 from reviewlens.application.services import add_audit
 from reviewlens.infrastructure import models
+from reviewlens.infrastructure.ratelimit import limiter
 from reviewlens.infrastructure.security import (
     create_preview_token,
     derive_idempotency_key,
@@ -62,6 +63,12 @@ async def publication_preview(
     principal: ReviewerDep,
     settings: SettingsDep,
 ) -> dict[str, Any]:
+    limiter.check(
+        "publication_preview",
+        f"{principal.workspace_id}:{principal.user_id}",
+        settings.review_rate_limit_per_minute,
+        message="Publication preview rate limit exceeded.",
+    )
     run = await _owned_run(session, principal, review_id)
     if run.status not in {"completed", "partial"}:
         raise APIError(409, "review_not_ready", "Review run is not complete.")
@@ -138,6 +145,12 @@ async def publish_review(
     principal: PublisherDep,
     settings: SettingsDep,
 ) -> dict[str, Any]:
+    limiter.check(
+        "publication_publish",
+        f"{principal.workspace_id}:{principal.user_id}",
+        settings.publish_rate_limit_per_minute,
+        message="Publication rate limit exceeded.",
+    )
     run = await _owned_run(session, principal, review_id)
     if settings.demo_mode:
         raise APIError(

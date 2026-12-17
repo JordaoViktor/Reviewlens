@@ -12,12 +12,13 @@ from reviewlens.api.deps import (
     check_login_rate,
 )
 from reviewlens.api.errors import APIError
-from reviewlens.api.schemas import LoginRequest, LoginResponse, MeResponse
+from reviewlens.api.schemas import LoginRequest, LoginResponse, MeResponse, WorkspaceSwitchRequest
 from reviewlens.application.services import (
     add_audit,
     create_session,
     revoke_session,
     rotate_session,
+    switch_session_workspace,
 )
 from reviewlens.domain.enums import Role
 from reviewlens.domain.policies import (
@@ -245,6 +246,47 @@ async def refresh(
         auth_type="session",
         session_id=new_session.id,
         csrf_token=new_session.csrf_token,
+    )
+    return await _me_payload(session, new_principal, settings)
+
+
+@router.post("/auth/session/workspace", response_model=MeResponse)
+async def switch_workspace(
+    body: WorkspaceSwitchRequest,
+    session: SessionDep,
+    settings: SettingsDep,
+    principal: PrincipalDep,
+) -> dict[str, Any]:
+    if principal.auth_type != "session" or principal.session_id is None:
+        raise APIError(400, "validation_error", "Session authentication required.")
+    switched = await switch_session_workspace(
+        session,
+        session_id=principal.session_id,
+        user_id=principal.user_id,
+        workspace_id=body.workspace_id,
+    )
+    if not switched:
+        raise APIError(403, "forbidden", "No membership in the requested workspace.")
+    membership = await session.scalar(
+        select(models.Membership).where(
+            models.Membership.workspace_id == body.workspace_id,
+            models.Membership.user_id == principal.user_id,
+        )
+    )
+    if membership is None:
+        raise APIError(403, "forbidden", "No membership in the requested workspace.")
+    await session.commit()
+    from reviewlens.application.principal import Principal
+
+    new_principal = Principal(
+        user_id=principal.user_id,
+        email=principal.email,
+        display_name=principal.display_name,
+        workspace_id=body.workspace_id,
+        role=Role(membership.role),
+        auth_type="session",
+        session_id=principal.session_id,
+        csrf_token=principal.csrf_token,
     )
     return await _me_payload(session, new_principal, settings)
 

@@ -6,7 +6,7 @@ name: reviewlens
 x-api-env: &api-env
   APP_ENV: ${APP_ENV:-local}
   DEMO_MODE: ${DEMO_MODE:-true}
-  DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://reviewlens:local-demo-password@postgres:5432/reviewlens}
+  DATABASE_URL: postgresql+psycopg://reviewlens:${POSTGRES_PASSWORD:-local-demo-password}@postgres:5432/reviewlens
   REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
   APP_SESSION_SECRET: ${APP_SESSION_SECRET:-local-demo-session-secret-change-me-0123456789}
   PREVIEW_SIGNING_KEY: ${PREVIEW_SIGNING_KEY:-}

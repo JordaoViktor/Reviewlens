@@ -153,6 +153,11 @@ export const api = {
     });
   },
   logout: () => request<{ status: string }>("POST", "/api/v1/auth/logout"),
+  switchWorkspace: (workspaceId: string) =>
+    request<Me>("POST", "/api/v1/auth/session/workspace", {
+      body: { workspace_id: workspaceId },
+      schema: MeSchema,
+    }),
   getRepositories: (params: { page?: number; limit?: number } = {}) =>
     request<{ items: Repository[]; total: number; page: number; limit: number; has_next: boolean }>(
       "GET",

@@ -749,6 +749,7 @@ async def fetch_pr_snapshot(
         result.partial_reasons.append("file_count_limit")
         result.diagnostics.append("github_file_list_truncated")
     diff_sections: list[str] = []
+    total_diff_bytes = 0
     total_bytes = 0
     base_fetches = 0
     seen_lower: dict[str, str] = {}
@@ -790,10 +791,19 @@ async def fetch_pr_snapshot(
             header.extend([f"--- a/{old_path}", f"+++ b/{path}"])
         else:
             header.extend([f"--- a/{old_path}", f"+++ b/{path}"])
+        section = ""
         if patch:
-            diff_sections.append("\n".join(header) + "\n" + str(patch))
+            section = "\n".join(header) + "\n" + str(patch)
         elif status == "removed":
-            diff_sections.append("\n".join(header))
+            section = "\n".join(header)
+        if section:
+            section_bytes = len(section.encode("utf-8"))
+            if total_diff_bytes + section_bytes > settings.max_diff_bytes:
+                result.partial_reasons.append("diff_size_limit")
+                result.diagnostics.append("github_diff_size_limit")
+                break
+            total_diff_bytes += section_bytes
+            diff_sections.append(section)
         # Fetch head content for text files within bounds.
         if status != "removed":
             blob_sha = item.get("sha")

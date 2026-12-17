@@ -37,6 +37,7 @@ from reviewlens.domain.enums import ACTIVE_RUN_STATUSES, FindingDecision, RunSta
 from reviewlens.infrastructure import models
 from reviewlens.infrastructure.artifacts import ArtifactStore
 from reviewlens.infrastructure.db import affected_rows
+from reviewlens.infrastructure.ratelimit import limiter
 from reviewlens.review.snapshot import Snapshot
 
 router = APIRouter(prefix="/api/v1", tags=["reviews"])
@@ -101,6 +102,12 @@ async def request_review(
         raise APIError(404, "not_found", "Repository not found.")
     if not repo.enabled:
         raise APIError(409, "repository_disabled", "Repository is disabled for ingestion.")
+    limiter.check(
+        "review_request",
+        f"{principal.workspace_id}:{principal.user_id}",
+        settings.review_rate_limit_per_minute,
+        message="Review request rate limit exceeded.",
+    )
     force_new = bool(body.force_new) if body is not None else False
     idempotency_header = request.headers.get("idempotency-key")
     if idempotency_header is not None and (

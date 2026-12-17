@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import time
-from collections import defaultdict, deque
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from typing import Annotated
@@ -17,28 +15,21 @@ from reviewlens.domain.enums import Role
 from reviewlens.domain.policies import can_manage_policy, can_publish, can_review
 from reviewlens.infrastructure import models
 from reviewlens.infrastructure.db import get_db
+from reviewlens.infrastructure.ratelimit import limiter
 from reviewlens.infrastructure.security import hash_token
-
-_login_attempts: dict[str, deque[float]] = defaultdict(deque)
 
 
 def check_login_rate(settings: Settings, key: str) -> None:
-    now = time.monotonic()
-    bucket = _login_attempts[key]
-    while bucket and now - bucket[0] > 60:
-        bucket.popleft()
-    if len(bucket) >= settings.login_rate_limit_per_minute:
-        raise APIError(
-            429,
-            "rate_limited",
-            "Too many login attempts; try again shortly.",
-            headers={"Retry-After": "60"},
-        )
-    bucket.append(now)
+    limiter.check(
+        "login",
+        key,
+        settings.login_rate_limit_per_minute,
+        message="Too many login attempts; try again shortly.",
+    )
 
 
 def reset_login_rate_limits() -> None:
-    _login_attempts.clear()
+    limiter.reset()
 
 
 def get_app_settings(request: Request) -> Settings:
@@ -140,6 +131,12 @@ async def get_principal(
         principal = await _token_principal(session, token, settings)
         if principal is None:
             raise APIError(401, "unauthorized", "Invalid or expired credentials.")
+        limiter.check(
+            "read_token",
+            str(principal.user_id),
+            settings.read_token_rate_limit_per_minute,
+            message="Read-only token rate limit exceeded.",
+        )
         return principal
     cookie_token = request.cookies.get("rl_session")
     if not cookie_token:

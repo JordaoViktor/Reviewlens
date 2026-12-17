@@ -97,6 +97,42 @@ async def rotate_session(
     return token, new_session
 
 
+async def switch_session_workspace(
+    session: AsyncSession,
+    *,
+    session_id: uuid.UUID,
+    user_id: uuid.UUID,
+    workspace_id: uuid.UUID,
+) -> bool:
+    membership = await session.scalar(
+        select(models.Membership).where(
+            models.Membership.workspace_id == workspace_id,
+            models.Membership.user_id == user_id,
+        )
+    )
+    if membership is None:
+        return False
+    await session.execute(
+        update(models.Session)
+        .where(
+            models.Session.id == session_id,
+            models.Session.user_id == user_id,
+            models.Session.revoked_at.is_(None),
+        )
+        .values(workspace_id=workspace_id, last_used_at=datetime.now(UTC))
+    )
+    add_audit(
+        session,
+        workspace_id=workspace_id,
+        action="auth.workspace_switched",
+        actor_id=user_id,
+        target_type="workspace",
+        target_id=workspace_id,
+        metadata={"role": membership.role},
+    )
+    return True
+
+
 async def revoke_session(session: AsyncSession, session_id: uuid.UUID) -> None:
     await session.execute(
         update(models.Session)

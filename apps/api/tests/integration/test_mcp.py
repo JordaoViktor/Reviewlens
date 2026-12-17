@@ -232,3 +232,73 @@ async def test_mcp_server_does_not_expose_write_routes_to_read_token(
             "/api/v1/demo/import", headers=headers, json={"title": "x", "diff": "x"}
         )
         assert import_response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_mcp_stdio_protocol_handshake_and_tool_call(
+    api_client: httpx.AsyncClient, settings: Settings
+) -> None:
+    import asyncio
+    import os
+    import socket
+    import sys
+    from pathlib import Path
+
+    import uvicorn
+    from mcp import ClientSession
+    from mcp.client.stdio import StdioServerParameters, stdio_client
+
+    ctx = await _prepare(settings, api_client)
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    config = uvicorn.Config(api_client.app, host="127.0.0.1", port=port, log_level="warning")
+    server = uvicorn.Server(config)
+    serve_task = asyncio.create_task(server.serve())
+    try:
+        for _ in range(100):
+            if server.started:
+                break
+            await asyncio.sleep(0.05)
+        assert server.started
+        api_dir = Path(__file__).resolve().parents[2]
+        env = {
+            "PATH": os.environ.get("PATH", ""),
+            "REVIEWLENS_API_URL": f"http://127.0.0.1:{port}",
+            "MCP_READ_TOKEN": ctx["token"],
+            "PYTHONUNBUFFERED": "1",
+        }
+        params = StdioServerParameters(
+            command=sys.executable,
+            args=["-m", "reviewlens.mcp.server"],
+            env=env,
+            cwd=str(api_dir),
+        )
+        async with (
+            stdio_client(params) as (read_stream, write_stream),
+            ClientSession(read_stream, write_stream) as session,
+        ):
+            init = await session.initialize()
+            assert init.serverInfo.name == "reviewlens"
+            tools = await session.list_tools()
+            names = {tool.name for tool in tools.tools}
+            assert names == {
+                "list_repositories",
+                "get_review_status",
+                "list_findings",
+                "get_finding",
+                "get_review_summary",
+                "get_quality_gate",
+            }
+            assert all(tool.annotations.readOnlyHint is True for tool in tools.tools)
+            result = await session.call_tool(
+                "get_review_status", {"review_id": ctx["run_id"]}
+            )
+            assert not result.isError
+            payload = json.loads(result.content[0].text)
+            assert payload["status"] == "completed"
+            assert payload["gate_state"] == "fail"
+            assert ctx["token"] not in result.content[0].text
+    finally:
+        server.should_exit = True
+        await serve_task

@@ -37,7 +37,10 @@ and were validated against a stub client, not a live installation (see `docs/ver
 - Publishes only an explicitly approved `COMMENT` review to GitHub, bound to the reviewed head SHA,
   with idempotency keys, anchor validation and ambiguous-outcome reconciliation.
 - Exposes read-only MCP tools (`list_repositories`, `get_review_status`, `list_findings`,
-  `get_finding`, `get_review_summary`, `get_quality_gate`) over stdio with a narrowly scoped token.
+  `get_finding`, `get_review_summary`, `get_quality_gate`) over stdio with a narrowly scoped token,
+  verified with a real stdio handshake test.
+- Supports multi-workspace membership with an explicit session workspace switcher and in-process
+  rate limiting for login, webhooks, review/preview, publishing and read-only tokens.
 
 ## Architecture
 

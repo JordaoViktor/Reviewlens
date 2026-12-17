@@ -206,3 +206,26 @@ jobs:
           name: project-scan-reports
           path: bandit-report.json
           if-no-files-found: ignore
+
+  dependency-audit:
+    name: Dependency vulnerability audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Python dependency audit
+        run: |
+          uv export --project apps/api --all-groups --no-hashes -o /tmp/requirements-audit.txt
+          python -m pip install --quiet pip-audit
+          pip-audit -r /tmp/requirements-audit.txt --strict
+      - name: Node dependency audit
+        working-directory: apps/web
+        run: pnpm audit --audit-level high

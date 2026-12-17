@@ -42,6 +42,10 @@ class LoginResponse(MeResponse):
     pass
 
 
+class WorkspaceSwitchRequest(StrictModel):
+    workspace_id: uuid.UUID
+
+
 class RepositorySettingsPatch(StrictModel):
     enabled: bool | None = None
     auto_review: bool | None = None

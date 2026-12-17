@@ -158,32 +158,43 @@ async def purge_expired(
     *,
     older_than_days: int | None = None,
 ) -> dict[str, int]:
-    days = older_than_days if older_than_days is not None else settings.review_retention_days
-    cutoff = _now() - timedelta(days=max(0, days))
+    now = _now()
     artifacts = ArtifactStore(settings)
-    old_runs = list(
+    candidates = list(
         (
             await session.execute(
-                select(models.ReviewRun).where(
+                select(models.ReviewRun)
+                .where(
                     models.ReviewRun.completed_at.is_not(None),
-                    models.ReviewRun.completed_at < cutoff,
+                    models.ReviewRun.completed_at < now - timedelta(days=1),
                 )
+                .order_by(models.ReviewRun.completed_at.asc())
+                .limit(500)
             )
         ).scalars()
     )
     purged_artifacts = 0
     run_ids: list[uuid.UUID] = []
-    for run in old_runs:
+    for run in candidates:
+        policy = run.policy_snapshot if isinstance(run.policy_snapshot, dict) else {}
+        policy_days = policy.get("retention_days")
+        if older_than_days is not None:
+            days = older_than_days
+        elif isinstance(policy_days, int) and 1 <= policy_days <= 3650:
+            days = policy_days
+        else:
+            days = settings.review_retention_days
+        if run.completed_at is None or run.completed_at >= now - timedelta(days=max(0, days)):
+            continue
         if artifacts.delete(run.workspace_id, run.id):
             purged_artifacts += 1
         run_ids.append(run.id)
     if run_ids:
-        # Null out publication/agent references via cascade on run delete.
         await session.execute(delete(models.ReviewRun).where(models.ReviewRun.id.in_(run_ids)))
-    # Remove expired sessions and old delivery metadata.
-    await session.execute(
-        delete(models.Session).where(models.Session.expires_at < cutoff)
-    )
+    # Remove expired sessions and old delivery metadata using the global retention floor.
+    floor_days = older_than_days if older_than_days is not None else settings.review_retention_days
+    cutoff = now - timedelta(days=max(0, floor_days))
+    await session.execute(delete(models.Session).where(models.Session.expires_at < cutoff))
     await session.execute(
         delete(models.WebhookDelivery).where(models.WebhookDelivery.created_at < cutoff)
     )

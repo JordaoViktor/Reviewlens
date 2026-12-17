@@ -1,6 +1,6 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   FlaskConical,
   FolderGit2,
@@ -13,7 +13,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 
-import { Button, Spinner } from "@/components/ui";
+import { Button, Select, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/hooks";
 import { cn } from "@/components/ui";
@@ -30,6 +30,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const switchWorkspaceMutation = useMutation({
+    mutationFn: (workspaceId: string) => api.switchWorkspace(workspaceId),
+    onSuccess: (me) => {
+      queryClient.setQueryData(["me"], me);
+      queryClient.invalidateQueries();
+    },
+  });
 
   useEffect(() => {
     if (meQuery.isError) {
@@ -122,6 +129,24 @@ export function AppShell({ children }: { children: ReactNode }) {
             })}
           </nav>
           <div className="order-2 flex items-center gap-3 sm:order-3">
+            {me.workspaces.length > 1 ? (
+              <label className="flex items-center gap-1 text-xs text-slate-600">
+                <span className="sr-only">Active workspace</span>
+                <Select
+                  aria-label="Active workspace"
+                  value={me.active_workspace_id ?? ""}
+                  disabled={switchWorkspaceMutation.isPending}
+                  onChange={(event) => switchWorkspaceMutation.mutate(event.target.value)}
+                  className="h-8 w-40 text-xs"
+                >
+                  {me.workspaces.map((workspace) => (
+                    <option key={workspace.id} value={workspace.id}>
+                      {workspace.name || workspace.slug || workspace.id.slice(0, 8)}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            ) : null}
             <div className="hidden text-right text-xs text-slate-600 md:block">
               <p className="font-medium text-slate-900">{me.user.display_name}</p>
               <p>
