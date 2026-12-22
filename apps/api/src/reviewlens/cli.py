@@ -16,6 +16,7 @@ from reviewlens.infrastructure import models
 from reviewlens.infrastructure.db import Database
 from reviewlens.infrastructure.logging_conf import configure_logging
 from reviewlens.infrastructure.security import generate_token
+from reviewlens.infrastructure.telemetry import setup_telemetry
 from reviewlens.jobs.queue import dispatch_outbox_batch
 from reviewlens.jobs.reconciler import reconcile_once
 from reviewlens.jobs.runner_loop import drain_queue, worker_main
@@ -199,6 +200,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     settings = get_settings()
     configure_logging(settings.log_level, file_path=settings.log_file_path)
+    setup_telemetry(settings)
 
     if args.command == "seed":
         result = asyncio.run(_seed(settings))

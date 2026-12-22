@@ -17,9 +17,13 @@ make up-logs                 # above + Elasticsearch/Kibana log pipeline
 ```
 
 Local endpoints are loopback-only (`127.0.0.1`): API 8000, web 3000, Prometheus 9090,
-Grafana 3001, Jaeger UI 16686, Kibana 5601. Do not expose these through a public proxy. The scanner
-remains on the internal-only `scanner-net` network with read-only root filesystem, dropped
-capabilities, no-new-privileges, memory/CPU/PID limits and no host mounts.
+Grafana 3001, Jaeger UI 16686, Kibana 5601. Host ports are overridable with `API_PORT`,
+`WEB_PORT`, `PROMETHEUS_PORT`, `GRAFANA_PORT`, `JAEGER_UI_PORT` and `KIBANA_PORT` when another
+local stack already uses a port. Do not expose these through a public proxy. The scanner remains on
+the internal-only `scanner-net` network with read-only root filesystem, dropped capabilities,
+no-new-privileges, memory/CPU/PID limits and no host mounts. `.env` is copied from `.env.example` and
+contains placeholders (`CHANGE_ME`) which override Compose's demo fallback; use the value configured
+in `.env` for Grafana/PostgreSQL local credentials.
 
 ## Instrumentation implemented
 
@@ -73,20 +77,36 @@ verified without containers:
 Real log sample excerpt (redacted JSON): `review_completed` with `stage=validate`, `status=completed`,
 and `trace_id` present. No raw source snippets or credentials are emitted.
 
-## Still blocked / unverified at Phase 2 gate
+## Docker runtime validation completed (2026-12-22)
 
-- Docker Compose runtime (containers, healthchecks, networks, scanner egress denial, resource limits).
-- Prometheus alert trigger/recovery, Grafana dashboard rendering, Jaeger UI, Elasticsearch/Kibana
-  ingestion and collector containers (all require Docker/daemon or installed binaries).
-- Remote scanner trace propagation under Compose network (unit/propagation code added; runtime blocked).
-- GitHub Actions workflow execution on GitHub (workflow YAML validated locally; remote CI run not
-  triggered). No cloud deployment, publication or paid model calls were added.
+Docker Desktop was started and the full `demo + observability + logs` profile was run locally with
+`JAEGER_UI_PORT=16687 PROMETHEUS_PORT=19090 GRAFANA_PORT=13001 make up-logs` (port overrides avoided
+conflicts with another local stack). Results:
 
-## Follow-up when Docker is available
+| Check | Result |
+|---|---|
+| Compose build and startup | All 15 services built/ran; compose `migrate` one-shot applies Alembic before API/worker; API/web/worker/scanner/ES healthy |
+| Compose build failure found and fixed | Corepack attempted to download mismatched pnpm and failed in web/scanner build; Dockerfiles now install pinned `pnpm@12.29.0` via npm and web runtime runs `./node_modules/.bin/next` |
+| Fresh DB startup failure found and fixed | Worker/dispatcher raced before migrations; added `migrate` service and `service_completed_successfully` dependencies |
+| Real Compose review | Seed + review request succeeded; worker processed via remote scanner service; run `completed`, gate `fail`, 6 findings, 4 AI agents completed |
+| Prometheus | Targets `reviewlens-api` and `reviewlens-worker` both `up`; 7 alert rules loaded; metric samples include HTTP, queue, worker, review, LLM, scanner and DB latency |
+| Alert trigger + recovery | `docker compose stop api` → `ReviewLensApiDown` transitioned `pending` (~45s) → `firing` (~105s); `docker compose start api` → `healthy` and alert cleared to `inactive/ok` (~30s later) |
+| Grafana | Health 200; dashboard `ReviewLens operations` loaded with 16 panels; Prometheus datasource health `OK` |
+| Jaeger | Services include `reviewlens-api`, `reviewlens-worker`, `reviewlens-dispatcher`; trace query for worker returned linked `job.process` + review/LLM spans |
+| Logs → Elasticsearch/Kibana | `reviewlens-logs` index populated; entries include `Body`, `@timestamp`, `Attributes.trace_id`; log collector timestamp layout fixed (`gotime`) and no new parse errors after recreate; Kibana available 8.17.4 and data view `reviewlens-logs*` created |
+| Redaction | Sampled ES/log records contained no demo password, session secret or GitHub token; JSON logs include trace/span IDs |
+| Scanner isolation | `ReadonlyRootfs=true`, `User=10001:10001`, `CapDrop=ALL`, `no-new-privileges`, memory/CPU/PID limits; egress test from scanner resolved no external host and could not reach `api:8000` |
+| Stack hardening inspection | API/worker/web run as `app`/`node` with dropped caps and no-new-privileges; memory limits applied |
+| Screenshots from running stack | `docs/screenshots/observability-grafana.png`, `-prometheus-targets.png`, `-prometheus-alerts.png`, `-jaeger.png`, `-kibana.png` |
 
-1. `make up`, confirm all healthy, run `make seed`/`demo-review` (or dashboard flow), scrape Prometheus
-   targets and Grafana dashboard, verify Jaeger traces from API/worker/scanner, run `make up-logs` and
-   search Kibana/Elasticsearch for a known `request_id` with redaction checks.
-2. Trigger and recover at least one alert: stop API or pause worker until backlog/oldest-age fires,
-   then restore and confirm resolved; capture screenshots from the running stack.
-3. Optionally validate scanner network egress denial with a controlled attempt from scanner-net.
+Remaining unverified at Phase 2 gate:
+
+- Remote GitHub Actions execution for new CI steps (workflow validated locally; no push triggered).
+- No cloud deployment, publication or paid model calls were added.
+
+## Follow-up
+
+1. Run the updated workflow on GitHub Actions once the owner authorizes a branch push; local
+   equivalent checks passed.
+2. Add a log-rotation/retention test if running long-lived local demos; current Compose uses bounded
+   `json-file` (10 MiB × 3) per container plus the named JSON log volume.

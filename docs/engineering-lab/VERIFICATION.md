@@ -110,3 +110,35 @@ latency by operation, and review terminal outcomes.
 Blocked at Phase 2 gate (not claimed as passing): Docker Compose runtime, Prometheus/Grafana/Jaeger
 containers, Elasticsearch/Kibana ingestion, remote scanner network egress test, and remote GitHub
 Actions execution. See `OBSERVABILITY.md` for details and follow-up steps.
+
+## Phase 2 Docker runtime validation (follow-up)
+
+Docker Desktop was started; the full stack was built and run with:
+
+```bash
+JAEGER_UI_PORT=16687 PROMETHEUS_PORT=19090 GRAFANA_PORT=13001 make up-logs
+```
+
+Results:
+
+- All Compose services built; `migrate` applied schema once; api/web/worker/scanner/ES healthy.
+- Found and fixed two real startup issues: Dockerfiles used unpinned Corepack pnpm (fixed to
+  `pnpm@12.29.0` via npm), and dispatcher/worker raced before migrations (fixed with `migrate` service
+  dependencies).
+- Seeded demo workspace and completed a review through the Compose API + remote scanner service:
+  `completed`, gate `fail`, 6 findings, 4 AI agents completed.
+- Prometheus targets `reviewlens-api` and `reviewlens-worker` both `up`; 7 alert rules loaded.
+- Triggered and recovered `ReviewLensApiDown`: pending ~45s → firing ~105s after stopping API;
+  recovered to `inactive/ok` ~30s after restarting healthy API.
+- Grafana dashboard `ReviewLens operations` has 16 panels; Prometheus datasource health OK.
+- Jaeger shows `reviewlens-api`, `reviewlens-worker`, `reviewlens-dispatcher` services and worker
+  traces with `job.process` and review/LLM spans.
+- Elasticsearch `reviewlens-logs` index populated with redacted JSON logs (Body, @timestamp,
+  trace_id); Kibana available and data view created; parser timestamp layout fixed.
+- Scanner isolation verified: read-only rootfs, uid 10001, dropped capabilities, no-new-privileges,
+  memory/CPU/PID limits, no DNS/external egress and no access to api:8000 from scanner network.
+- Screenshots captured from running stack into `docs/screenshots/observability-*.png`.
+- Log collector auth/metrics: `otel-collector-logs` now starts cleanly after removing unsupported
+  `retry_on_failure` key and using Go time layout for both `+00:00` and `Z` timestamps.
+
+Remaining: remote GitHub Actions run not triggered (no push); all local equivalents passed.

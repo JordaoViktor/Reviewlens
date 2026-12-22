@@ -8,7 +8,7 @@ from typing import Any
 
 from reviewlens.config import Settings
 from reviewlens.infrastructure.db import Database
-from reviewlens.infrastructure.telemetry import start_worker_metrics
+from reviewlens.infrastructure.telemetry import start_worker_metrics, traced_span
 from reviewlens.jobs.queue import dispatch_outbox_batch, update_queue_metrics
 from reviewlens.jobs.reconciler import reconcile_once
 from reviewlens.jobs.worker import process_next_job
@@ -112,7 +112,8 @@ async def dispatcher_loop(
         while not stop.is_set():
             loop_started = asyncio.get_running_loop().time()
             async with db.session_factory() as session:
-                count = await dispatch_outbox_batch(session, settings)
+                with traced_span("outbox.dispatch"):
+                    count = await dispatch_outbox_batch(session, settings)
                 try:
                     await update_queue_metrics(session)
                 except Exception:

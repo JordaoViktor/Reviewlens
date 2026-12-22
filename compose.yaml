@@ -79,6 +79,26 @@ services:
     logging: *default-logging
     networks: [backend]
 
+  migrate:
+    profiles: [demo]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment: *api-env
+    command: ["/app/.venv/bin/alembic", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    mem_limit: 384m
+    cpus: 0.5
+    pids_limit: 128
+    logging: *default-logging
+    networks: [backend]
+    restart: "no"
+
   api:
     profiles: [demo]
     build:
@@ -93,8 +113,10 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${API_PORT:-8000}:8000"
     volumes:
       - reviewlens-logs:/var/log/reviewlens
     healthcheck:
@@ -126,10 +148,18 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       api:
         condition: service_healthy
     volumes:
       - reviewlens-logs:/var/log/reviewlens
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "import sys; sys.exit(0 if b'dispatcher' in open('/proc/1/cmdline','rb').read() else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
@@ -153,6 +183,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       scanner:
         condition: service_healthy
     volumes:
@@ -216,7 +248,7 @@ services:
       api:
         condition: service_healthy
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
@@ -239,7 +271,7 @@ services:
       - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./infra/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
     ports:
-      - "127.0.0.1:9090:9090"
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
     mem_limit: 512m
     cpus: 0.5
     logging: *default-logging
@@ -259,7 +291,7 @@ services:
       - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
     ports:
-      - "127.0.0.1:3001:3000"
+      - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
     mem_limit: 512m
     cpus: 0.5
     logging: *default-logging
@@ -284,7 +316,7 @@ services:
     environment:
       COLLECTOR_OTLP_ENABLED: "true"
     ports:
-      - "127.0.0.1:16686:16686"
+      - "127.0.0.1:${JAEGER_UI_PORT:-16686}:16686"
     mem_limit: 512m
     cpus: 0.5
     logging: *default-logging
@@ -316,7 +348,7 @@ services:
       ELASTICSEARCH_HOSTS: http://elasticsearch:9200
       SERVER_NAME: kibana
     ports:
-      - "127.0.0.1:5601:5601"
+      - "127.0.0.1:${KIBANA_PORT:-5601}:5601"
     depends_on:
       elasticsearch:
         condition: service_healthy

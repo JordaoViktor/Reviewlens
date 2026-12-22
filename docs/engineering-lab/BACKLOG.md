@@ -38,7 +38,8 @@ repo installation and tunnel approval. Live items are blocked until then; mock w
 - [x] OpenTelemetry context propagation API → outbox → worker → scanner/LLM; real local mock OTLP export verified; Jaeger/Prometheus/Grafana/ES/Kibana runtime blocked.
 - [x] Added metrics for queue depth/oldest age, worker outcomes/retries, DB latency, LLM latency/timeouts, scanner duration, review outcomes with bounded labels.
 - [x] Extended CI with migration cycle, observability config validation, Compose validation and API/web/scanner image builds; remote GitHub Actions run unverified.
-- [ ] Docker runtime gate: Compose run, real Prometheus/Jaeger/Grafana/Elasticsearch/Kibana, alert trigger/recovery, scanner egress test, screenshots.
+- [x] Docker runtime gate: Compose run, real Prometheus/Jaeger/Grafana/Elasticsearch/Kibana, alert trigger/recovery, scanner egress test, screenshots captured.
+- [ ] Remote GitHub Actions run (no push authorized; local equivalents passed).
 
 Dependencies: Phase 0; Docker daemon for runtime acceptance.
 

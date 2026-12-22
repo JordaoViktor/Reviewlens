@@ -6,7 +6,7 @@ Updated 2026-12-22.
 
 - Phase 0: **Complete**.
 - Phase 1: **Mock/contract implementation complete; live verification blocked on owner GitHub App setup**.
-- Phase 2: **Code/config/local verification complete; Docker runtime gate blocked (daemon unavailable)**.
+- Phase 2: **Code/config/local + Docker Compose runtime validation complete; only remote GitHub Actions run remains unverified**.
 - Phases 3–7: Not started.
 
 ## Concluído (completed)
@@ -56,9 +56,11 @@ Updated 2026-12-22.
 ## Bloqueado (blocked)
 
 - Live GitHub App installation/PR review records: no credentials/installation/tunnel authorized yet.
-- Docker Compose and observability runtime (Prometheus/Grafana/Jaeger/Elasticsearch/Kibana, alert
-  trigger/recovery, scanner egress test, screenshots): Docker daemon unavailable on this machine.
-- Remote GitHub Actions execution for new CI steps: workflow validated locally only.
+- Docker Compose/observability/log stack: **verified locally** (all services up, real metrics/traces/logs,
+  alert fired/recovered, scanner egress denied, screenshots captured). Stack remains running on loopback
+  with alternate ports due to local conflicts: Grafana 13001, Prometheus 19090, Jaeger 16687, Kibana
+  5601, ReviewLens 3000/8000.
+- Remote GitHub Actions execution for new CI steps: workflow validated locally only (no push authorized).
 - Local Ollama run: Ollama server not running (binary present).
 - Semgrep binary absent locally (adapter reports unavailable; Go coverage intentionally partial).
 - Live publication: intentionally disabled; requires separate Phase 7 owner authorization.

@@ -4,7 +4,7 @@
 # no-new-privileges, read-only root filesystem and an internal-only network.
 FROM node:24.11.1-bookworm-slim AS js-deps
 WORKDIR /js
-RUN corepack enable
+RUN npm install --global pnpm@12.29.0
 COPY apps/scanner/js/package.json apps/scanner/js/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY apps/scanner/js/eslint.config.mjs ./
