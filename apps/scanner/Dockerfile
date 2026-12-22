@@ -38,7 +38,7 @@ COPY apps/scanner/configs /app/scanner-assets/configs
 COPY apps/scanner/rules /app/scanner-assets/rules
 COPY --from=js-deps /js /app/scanner-assets/js
 ENV SCANNER_ASSETS_DIR=/app/scanner-assets
-RUN chown -R scanner:scanner /app
+RUN chown -R scanner:scanner /app && mkdir -p /var/log/reviewlens && chown -R scanner:scanner /var/log/reviewlens
 USER scanner
 EXPOSE 9000
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD ["python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:9000/healthz', timeout=3).status==200 else 1)"]

@@ -1,84 +1,316 @@
 {
-  "annotations": {"list": []},
+  "annotations": {
+    "list": []
+  },
   "editable": false,
   "title": "ReviewLens operations",
   "uid": "reviewlens-ops",
   "schemaVersion": 39,
   "refresh": "30s",
-  "time": {"from": "now-24h", "to": "now"},
-  "templating": {"list": []},
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "templating": {
+    "list": []
+  },
   "panels": [
     {
       "id": 1,
       "type": "timeseries",
       "title": "Quality gate outcomes (rate)",
-      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
       "targets": [
-        {"expr": "sum by (state) (rate(reviewlens_gate_outcomes_total[5m]))", "legendFormat": "{{state}}"}
+        {
+          "expr": "sum by (state) (rate(reviewlens_gate_outcomes_total[5m]))",
+          "legendFormat": "{{state}}"
+        }
       ]
     },
     {
       "id": 2,
       "type": "timeseries",
       "title": "Findings persisted by severity and source kind",
-      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
       "targets": [
-        {"expr": "sum by (severity, source_kind) (rate(reviewlens_findings_total[5m]))", "legendFormat": "{{severity}}/{{source_kind}}"}
+        {
+          "expr": "sum by (severity, source_kind) (rate(reviewlens_findings_total[5m]))",
+          "legendFormat": "{{severity}}/{{source_kind}}"
+        }
       ]
     },
     {
       "id": 3,
       "type": "timeseries",
       "title": "Scanner outcomes",
-      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
       "targets": [
-        {"expr": "sum by (adapter, outcome) (rate(reviewlens_scanner_runs_total[5m]))", "legendFormat": "{{adapter}}/{{outcome}}"}
+        {
+          "expr": "sum by (adapter, outcome) (rate(reviewlens_scanner_runs_total[5m]))",
+          "legendFormat": "{{adapter}}/{{outcome}}"
+        }
       ]
     },
     {
       "id": 4,
       "type": "timeseries",
       "title": "Job queue age (p95 seconds)",
-      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
       "targets": [
-        {"expr": "histogram_quantile(0.95, sum by (le) (rate(reviewlens_job_queue_age_seconds_bucket[10m])))"}
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(reviewlens_job_queue_age_seconds_bucket[10m])))"
+        }
       ]
     },
     {
       "id": 5,
       "type": "timeseries",
       "title": "Outbox dispatch lag (p95 seconds)",
-      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16},
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
       "targets": [
-        {"expr": "histogram_quantile(0.95, sum by (le) (rate(reviewlens_outbox_lag_seconds_bucket[10m])))"}
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(reviewlens_outbox_lag_seconds_bucket[10m])))"
+        }
       ]
     },
     {
       "id": 6,
       "type": "timeseries",
       "title": "Lease recoveries and publication outcomes",
-      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16},
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
       "targets": [
-        {"expr": "sum by (queue) (increase(reviewlens_lease_recoveries_total[1h]))", "legendFormat": "lease/{{queue}}"},
-        {"expr": "sum by (outcome) (increase(reviewlens_publication_attempts_total[1h]))", "legendFormat": "publication/{{outcome}}"}
+        {
+          "expr": "sum by (queue) (increase(reviewlens_lease_recoveries_total[1h]))",
+          "legendFormat": "lease/{{queue}}"
+        },
+        {
+          "expr": "sum by (outcome) (increase(reviewlens_publication_attempts_total[1h]))",
+          "legendFormat": "publication/{{outcome}}"
+        }
       ]
     },
     {
       "id": 7,
       "type": "timeseries",
       "title": "LLM calls by provider and outcome",
-      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 24},
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
       "targets": [
-        {"expr": "sum by (provider, outcome) (rate(reviewlens_llm_calls_total[5m]))", "legendFormat": "{{provider}}/{{outcome}}"}
+        {
+          "expr": "sum by (provider, outcome) (rate(reviewlens_llm_calls_total[5m]))",
+          "legendFormat": "{{provider}}/{{outcome}}"
+        }
       ]
     },
     {
       "id": 8,
       "type": "timeseries",
       "title": "HTTP request latency p95 by route",
-      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 24},
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      },
       "targets": [
-        {"expr": "histogram_quantile(0.95, sum by (le, route) (rate(reviewlens_http_request_duration_seconds_bucket[10m])))", "legendFormat": "{{route}}"}
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, route) (rate(reviewlens_http_request_duration_seconds_bucket[10m])))",
+          "legendFormat": "{{route}}"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "API availability and 5xx error rate",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 32
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(reviewlens_http_requests_total{status_class!=\"5xx\"}[5m])) / clamp_min(sum(rate(reviewlens_http_requests_total[5m])), 1)",
+          "legendFormat": "availability"
+        },
+        {
+          "expr": "sum(rate(reviewlens_http_requests_total{status_class=\"5xx\"}[5m])) / clamp_min(sum(rate(reviewlens_http_requests_total[5m])), 1)",
+          "legendFormat": "5xx error rate"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "API latency p50/p95 by route",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 32
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum by (le, route) (rate(reviewlens_http_request_duration_seconds_bucket[10m])))",
+          "legendFormat": "p50 {{route}}"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, route) (rate(reviewlens_http_request_duration_seconds_bucket[10m])))",
+          "legendFormat": "p95 {{route}}"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Review queue depth and oldest job age",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 40
+      },
+      "targets": [
+        {
+          "expr": "reviewlens_queue_depth_jobs",
+          "legendFormat": "depth {{queue}}"
+        },
+        {
+          "expr": "reviewlens_queue_oldest_age_seconds",
+          "legendFormat": "oldest seconds {{queue}}"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Worker job throughput and retries",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 40
+      },
+      "targets": [
+        {
+          "expr": "sum by (queue, outcome) (rate(reviewlens_worker_jobs_total[5m]))",
+          "legendFormat": "{{queue}}/{{outcome}}"
+        },
+        {
+          "expr": "sum by (queue) (increase(reviewlens_job_retries_total[15m]))",
+          "legendFormat": "retries {{queue}}"
+        },
+        {
+          "expr": "sum by (outcome) (increase(reviewlens_outbox_retries_total[15m]))",
+          "legendFormat": "outbox retries {{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Review terminal outcomes",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 48
+      },
+      "targets": [
+        {
+          "expr": "sum by (status) (increase(reviewlens_review_outcomes_total[15m]))",
+          "legendFormat": "{{status}}"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Scanner duration p95 by adapter",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 48
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, adapter) (rate(reviewlens_scanner_duration_seconds_bucket[10m])))",
+          "legendFormat": "{{adapter}}"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Database query latency p95 by operation",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 56
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, operation) (rate(reviewlens_db_query_duration_seconds_bucket[10m])))",
+          "legendFormat": "{{operation}}"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "LLM latency p95 and timeouts",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 56
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, provider) (rate(reviewlens_llm_request_duration_seconds_bucket[10m])))",
+          "legendFormat": "p95 {{provider}}"
+        },
+        {
+          "expr": "sum by (provider) (rate(reviewlens_llm_calls_total{outcome=\"timeout\"}[10m]))",
+          "legendFormat": "timeouts {{provider}}"
+        }
       ]
     }
   ]

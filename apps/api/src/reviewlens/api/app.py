@@ -28,6 +28,7 @@ from reviewlens.infrastructure.logging_conf import configure_logging
 from reviewlens.infrastructure.telemetry import (
     ObservabilityMiddleware,
     setup_telemetry,
+    shutdown_telemetry,
 )
 from reviewlens.jobs.runner_loop import dispatcher_loop, worker_loop
 
@@ -37,7 +38,7 @@ logger = logging.getLogger(__name__)
 def create_app(settings: Settings | None = None) -> FastAPI:
     active_settings = settings or get_settings()
     if active_settings.app_env != "test":
-        configure_logging(active_settings.log_level)
+        configure_logging(active_settings.log_level, file_path=active_settings.log_file_path)
     setup_telemetry(active_settings)
     existing = get_db() if False else None
     del existing
@@ -73,6 +74,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
             await database.dispose()
+            shutdown_telemetry()
 
     app = FastAPI(
         title="ReviewLens API",

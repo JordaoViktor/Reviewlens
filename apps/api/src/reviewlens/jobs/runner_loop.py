@@ -9,7 +9,7 @@ from typing import Any
 from reviewlens.config import Settings
 from reviewlens.infrastructure.db import Database
 from reviewlens.infrastructure.telemetry import start_worker_metrics
-from reviewlens.jobs.queue import dispatch_outbox_batch
+from reviewlens.jobs.queue import dispatch_outbox_batch, update_queue_metrics
 from reviewlens.jobs.reconciler import reconcile_once
 from reviewlens.jobs.worker import process_next_job
 
@@ -35,6 +35,10 @@ async def drain_queue(
     try:
         while processed < max_jobs:
             async with db.session_factory() as session:
+                try:
+                    await update_queue_metrics(session)
+                except Exception:
+                    pass
                 did = await process_next_job(
                     session,
                     settings=settings,
@@ -75,6 +79,10 @@ async def worker_loop(
     try:
         while not stop.is_set():
             async with db.session_factory() as session:
+                try:
+                    await update_queue_metrics(session)
+                except Exception:
+                    pass
                 did = await process_next_job(
                     session,
                     settings=settings,
@@ -105,6 +113,10 @@ async def dispatcher_loop(
             loop_started = asyncio.get_running_loop().time()
             async with db.session_factory() as session:
                 count = await dispatch_outbox_batch(session, settings)
+                try:
+                    await update_queue_metrics(session)
+                except Exception:
+                    pass
                 await session.commit()
                 if loop_started - last_reconcile >= reconcile_interval:
                     last_reconcile = loop_started

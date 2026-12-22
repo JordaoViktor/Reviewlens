@@ -31,6 +31,7 @@ from reviewlens.infrastructure.security import (
     derive_idempotency_key,
     verify_preview_token,
 )
+from reviewlens.infrastructure.telemetry import with_trace_context
 from reviewlens.publishing.service import (
     build_publication_payload,
     marker_for,
@@ -254,12 +255,14 @@ async def publish_review(
             workspace_id=principal.workspace_id,
             event_type="publication.requested",
             aggregate_id=publication.id,
-            payload={
-                "publication_id": str(publication.id),
-                "run_id": str(run.id),
-                "workspace_id": str(principal.workspace_id),
-                "queue": "publishing",
-            },
+            payload=with_trace_context(
+                {
+                    "publication_id": str(publication.id),
+                    "run_id": str(run.id),
+                    "workspace_id": str(principal.workspace_id),
+                    "queue": "publishing",
+                }
+            ),
         )
     )
     add_audit(

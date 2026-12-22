@@ -3,6 +3,12 @@
 # `make up` starts `--profile demo`; `make up-observability` also starts Prometheus/Grafana/OTel.
 name: reviewlens
 
+x-default-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 x-api-env: &api-env
   APP_ENV: ${APP_ENV:-local}
   DEMO_MODE: ${DEMO_MODE:-true}
@@ -32,6 +38,7 @@ x-api-env: &api-env
   OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
   OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-reviewlens-api}
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  LOG_FILE_PATH: ${LOG_FILE_PATH:-}
   BROKER_MODE: ${BROKER_MODE:-postgres}
   EMBEDDED_WORKER: "false"
   DEMO_ADMIN_EMAIL: ${DEMO_ADMIN_EMAIL:-demo@reviewlens.local}
@@ -51,6 +58,10 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
+    logging: *default-logging
     networks: [backend]
     # Database port stays internal to the Compose network by default.
 
@@ -62,6 +73,10 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    logging: *default-logging
     networks: [backend]
 
   api:
@@ -69,7 +84,9 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
-    environment: *api-env
+    environment:
+      <<: *api-env
+      LOG_FILE_PATH: /var/log/reviewlens/api.log
     command: ["/app/.venv/bin/uvicorn", "reviewlens.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
     depends_on:
       postgres:
@@ -78,6 +95,21 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:8000:8000"
+    volumes:
+      - reviewlens-logs:/var/log/reviewlens
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).status==200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 256
+    logging: *default-logging
     networks: [backend]
     read_only: false
 
@@ -86,13 +118,25 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
-    environment: *api-env
+    environment:
+      <<: *api-env
+      LOG_FILE_PATH: /var/log/reviewlens/dispatcher.log
+      OTEL_SERVICE_NAME: reviewlens-dispatcher
     command: ["/app/.venv/bin/python", "-m", "reviewlens.cli", "worker", "--queue", "dispatcher"]
     depends_on:
       postgres:
         condition: service_healthy
       api:
-        condition: service_started
+        condition: service_healthy
+    volumes:
+      - reviewlens-logs:/var/log/reviewlens
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    mem_limit: 384m
+    cpus: 0.5
+    pids_limit: 128
+    logging: *default-logging
     networks: [backend]
 
   worker:
@@ -103,12 +147,29 @@ services:
     environment:
       <<: *api-env
       WORKER_METRICS_PORT: "9100"
+      LOG_FILE_PATH: /var/log/reviewlens/worker.log
+      OTEL_SERVICE_NAME: reviewlens-worker
     command: ["/app/.venv/bin/python", "-m", "reviewlens.cli", "worker", "--queue", "all"]
     depends_on:
       postgres:
         condition: service_healthy
       scanner:
         condition: service_healthy
+    volumes:
+      - reviewlens-logs:/var/log/reviewlens
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:9100/metrics', timeout=3).status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    mem_limit: 1g
+    cpus: 1.5
+    pids_limit: 256
+    logging: *default-logging
     networks: [backend, scanner-net]
     expose:
       - "9100"
@@ -123,7 +184,11 @@ services:
       SCANNER_TIMEOUT_SECONDS: ${SCANNER_TIMEOUT_SECONDS:-60}
       SCANNER_CONCURRENCY: ${SCANNER_CONCURRENCY:-4}
       SCANNER_SCRATCH_DIR: /tmp/scanner-scratch
+      LOG_FILE_PATH: /var/log/reviewlens/scanner.log
+      OTEL_SERVICE_NAME: reviewlens-scanner
     user: "10001:10001"
+    volumes:
+      - reviewlens-logs:/var/log/reviewlens
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=256m
@@ -133,6 +198,7 @@ services:
     pids_limit: 256
     mem_limit: 1g
     cpus: 1.0
+    logging: *default-logging
     networks: [scanner-net]
     expose:
       - "9000"
@@ -148,9 +214,22 @@ services:
       API_INTERNAL_URL: http://api:8000
     depends_on:
       api:
-        condition: service_started
+        condition: service_healthy
     ports:
       - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    mem_limit: 512m
+    cpus: 0.75
+    pids_limit: 256
+    logging: *default-logging
     networks: [backend]
 
   prometheus:
@@ -158,10 +237,16 @@ services:
     image: prom/prometheus:v3.1.0
     volumes:
       - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
     ports:
       - "127.0.0.1:9090:9090"
+    mem_limit: 512m
+    cpus: 0.5
+    logging: *default-logging
     networks: [backend]
-    depends_on: [api]
+    depends_on:
+      api:
+        condition: service_healthy
 
   grafana:
     profiles: [observability]
@@ -175,6 +260,9 @@ services:
       - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
     ports:
       - "127.0.0.1:3001:3000"
+    mem_limit: 512m
+    cpus: 0.5
+    logging: *default-logging
     networks: [backend]
     depends_on: [prometheus]
 
@@ -184,7 +272,11 @@ services:
     command: ["--config=/etc/otel/collector.yaml"]
     volumes:
       - ./infra/otel/collector.yaml:/etc/otel/collector.yaml:ro
+    mem_limit: 256m
+    cpus: 0.5
+    logging: *default-logging
     networks: [backend]
+    depends_on: [jaeger]
 
   jaeger:
     profiles: [observability]
@@ -193,10 +285,65 @@ services:
       COLLECTOR_OTLP_ENABLED: "true"
     ports:
       - "127.0.0.1:16686:16686"
+    mem_limit: 512m
+    cpus: 0.5
+    logging: *default-logging
+    networks: [backend]
+
+  elasticsearch:
+    profiles: [logs]
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.4
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9200/_cluster/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+    mem_limit: 1g
+    cpus: 1.0
+    logging: *default-logging
+    networks: [backend]
+
+  kibana:
+    profiles: [logs]
+    image: docker.elastic.co/kibana/kibana:8.17.4
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      SERVER_NAME: kibana
+    ports:
+      - "127.0.0.1:5601:5601"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    mem_limit: 768m
+    cpus: 0.75
+    logging: *default-logging
+    networks: [backend]
+
+  otel-collector-logs:
+    profiles: [logs]
+    image: otel/opentelemetry-collector-contrib:0.120.0
+    command: ["--config=/etc/otel/collector-logs.yaml"]
+    volumes:
+      - ./infra/otel/collector-logs.yaml:/etc/otel/collector-logs.yaml:ro
+      - reviewlens-logs:/var/log/reviewlens:ro
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    mem_limit: 256m
+    cpus: 0.5
+    logging: *default-logging
     networks: [backend]
 
 volumes:
   postgres-data:
+  reviewlens-logs:
+  elasticsearch-data:
 
 networks:
   backend:

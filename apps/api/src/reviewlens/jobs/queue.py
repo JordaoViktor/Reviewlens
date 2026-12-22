@@ -4,13 +4,19 @@ import logging
 import random
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from reviewlens.config import Settings
 from reviewlens.domain.enums import JobState
 from reviewlens.infrastructure import models
-from reviewlens.infrastructure.telemetry import OUTBOX_LAG
+from reviewlens.infrastructure.telemetry import (
+    OUTBOX_LAG,
+    OUTBOX_RETRIES,
+    QUEUE_DEPTH,
+    QUEUE_OLDEST_AGE,
+    with_trace_context,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -56,13 +62,16 @@ async def enqueue_event(session: AsyncSession, settings: Settings, event: models
         OUTBOX_LAG.observe(lag)
         return True
 
+    job_payload = dict(event.payload)
+    if not job_payload.get("traceparent"):
+        job_payload = with_trace_context(job_payload)
     session.add(
         models.Job(
             workspace_id=event.workspace_id,
             queue=queue,
             kind=event.event_type,
             message_id=message_id,
-            payload=event.payload,
+            payload=job_payload,
             state=JobState.QUEUED.value,
             attempts=0,
             max_attempts=settings.job_max_attempts,
@@ -107,6 +116,7 @@ async def dispatch_outbox_batch(
                 event.last_error = "max_attempts_exceeded"
             else:
                 event.next_attempt_at = now + timedelta(seconds=backoff_seconds(event.attempts))
+            OUTBOX_RETRIES.labels("retry" if event.attempts < settings.outbox_max_attempts else "exhausted").inc()
             logger.warning(
                 "outbox_dispatch_failed",
                 extra={
@@ -116,6 +126,44 @@ async def dispatch_outbox_batch(
                 },
             )
     return dispatched
+
+
+async def update_queue_metrics(session: AsyncSession) -> None:
+    """Publish bounded queue depth/oldest-age gauges for worker and dispatcher loops."""
+    now = _now()
+    rows = (
+        await session.execute(
+            select(
+                models.Job.queue,
+                func.count(models.Job.id),
+                func.min(models.Job.available_at),
+            )
+            .where(models.Job.state == JobState.QUEUED.value)
+            .group_by(models.Job.queue)
+        )
+    ).all()
+    seen: set[str] = set()
+    for queue, count, oldest in rows:
+        queue_name = str(queue)[:30]
+        seen.add(queue_name)
+        QUEUE_DEPTH.labels(queue_name).set(int(count or 0))
+        age = 0.0
+        if oldest is not None:
+            age = max(0.0, (now - oldest).total_seconds())
+        QUEUE_OLDEST_AGE.labels(queue_name).set(age)
+    for queue_name in ("review", "publishing"):
+        if queue_name not in seen:
+            QUEUE_DEPTH.labels(queue_name).set(0)
+            QUEUE_OLDEST_AGE.labels(queue_name).set(0)
+
+
+__all__ = [
+    "backoff_seconds",
+    "dispatch_outbox_batch",
+    "enqueue_event",
+    "queue_for_event",
+    "update_queue_metrics",
+]
 
 
 __all__ = [

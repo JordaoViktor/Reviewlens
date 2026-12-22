@@ -33,12 +33,12 @@ repo installation and tunnel approval. Live items are blocked until then; mock w
 
 ## Phase 2 — DevOps and observability foundation
 
-- Validate Compose stack (requires Docker daemon owner action).
-- Extend profiles (`observability`, `llmops`, `mlops`), health checks, non-root, limits, networks, secrets.
-- Propagate OpenTelemetry context API → outbox → worker → scanner/LLM; validate OTLP/Jaeger, Prometheus
-  scrape, Grafana dashboards/alerts, redacted log shipping to Elasticsearch/Kibana.
-- Add missing metrics (queue depth/oldest age, retries, DB latency, LLM timeout etc.) with bounded labels.
-- Extend CI (migration check, image build validation, manifest/terraform validation when added).
+- [x] Compose configuration validated syntactically (`config --quiet`); runtime blocked on Docker daemon.
+- [x] Added hardening/limits/log rotation/healthchecks and `logs` profile with Elasticsearch/Kibana/OTel log collector; retained `observability` profile.
+- [x] OpenTelemetry context propagation API → outbox → worker → scanner/LLM; real local mock OTLP export verified; Jaeger/Prometheus/Grafana/ES/Kibana runtime blocked.
+- [x] Added metrics for queue depth/oldest age, worker outcomes/retries, DB latency, LLM latency/timeouts, scanner duration, review outcomes with bounded labels.
+- [x] Extended CI with migration cycle, observability config validation, Compose validation and API/web/scanner image builds; remote GitHub Actions run unverified.
+- [ ] Docker runtime gate: Compose run, real Prometheus/Jaeger/Grafana/Elasticsearch/Kibana, alert trigger/recovery, scanner egress test, screenshots.
 
 Dependencies: Phase 0; Docker daemon for runtime acceptance.
 

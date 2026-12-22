@@ -12,6 +12,7 @@ from reviewlens.agents.context import PreparedContext, prepare_context, safe_rul
 from reviewlens.agents.prompts import PROMPT_VERSION
 from reviewlens.agents.providers import LLMProvider, ReviewRequest, create_provider
 from reviewlens.config import Settings
+from reviewlens.infrastructure.telemetry import LLM_CALLS, LLM_LATENCY, traced_span
 from reviewlens.review.diffparse import FileDiff
 from reviewlens.review.evidence import (
     EvidenceValidationError,
@@ -178,9 +179,17 @@ async def _agent_node(state: ReviewState, agent: str) -> dict[str, Any]:
             model=model_name,
             max_output_tokens=settings.llm_max_output_tokens,
         )
+        provider_name = str(getattr(provider, "provider_name", "unknown"))[:40]
+        llm_started = time.perf_counter()
         try:
-            output = await provider.review(request)
+            with traced_span(
+                f"llm.{agent}.review",
+                {"llm.provider": provider_name, "llm.agent": agent, "llm.model": model_name},
+            ):
+                output = await provider.review(request)
         except Exception as exc:
+            LLM_CALLS.labels(provider_name, "exception").inc()
+            LLM_LATENCY.labels(provider_name, "exception").observe(time.perf_counter() - llm_started)
             logger.warning(
                 "llm_call_failed",
                 extra={"stage": f"ai.{agent}", "status": "failed", "error_code": type(exc).__name__},
@@ -188,6 +197,8 @@ async def _agent_node(state: ReviewState, agent: str) -> dict[str, Any]:
             statuses.append("failed")
             errors.append("provider_exception")
             continue
+        LLM_CALLS.labels(provider_name, output.status).inc()
+        LLM_LATENCY.labels(provider_name, output.status).observe(time.perf_counter() - llm_started)
         statuses.append(output.status)
         if output.error_code:
             errors.append(output.error_code)

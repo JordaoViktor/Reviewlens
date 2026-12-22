@@ -1,0 +1,72 @@
+groups:
+  - name: reviewlens-local-slos
+    rules:
+      - alert: ReviewLensApiDown
+        expr: up{job="reviewlens-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: reviewlens-api
+        annotations:
+          summary: ReviewLens API is unavailable
+          description: Prometheus cannot scrape /metrics from the API target for at least 1 minute.
+      - alert: ReviewLensApiHighErrorRate
+        expr: >-
+          sum(rate(reviewlens_http_requests_total{status_class="5xx"}[5m]))
+          / clamp_min(sum(rate(reviewlens_http_requests_total[5m])), 1) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          service: reviewlens-api
+        annotations:
+          summary: ReviewLens API 5xx error ratio above 5%
+          description: Measured over 5 minutes at the local demo load.
+      - alert: ReviewLensApiLatencyHigh
+        expr: >-
+          histogram_quantile(0.95,
+            sum by (le) (rate(reviewlens_http_request_duration_seconds_bucket[10m]))) > 0.5
+        for: 10m
+        labels:
+          severity: warning
+          service: reviewlens-api
+        annotations:
+          summary: ReviewLens API non-LLM p95 latency above local SLO
+          description: Illustrative local SLO of 500 ms p95; validate under measured load before treating as a target.
+      - alert: ReviewLensQueueBacklog
+        expr: reviewlens_queue_depth_jobs{queue="review"} > 5
+        for: 2m
+        labels:
+          severity: warning
+          service: reviewlens-worker
+        annotations:
+          summary: Review queue backlog above 5 jobs
+          description: Durable review queue depth stayed above the local demo threshold for 2 minutes.
+      - alert: ReviewLensOldestJobAge
+        expr: reviewlens_queue_oldest_age_seconds{queue="review"} > 60
+        for: 2m
+        labels:
+          severity: warning
+          service: reviewlens-worker
+        annotations:
+          summary: Oldest queued review job older than 60 seconds
+          description: Inspect worker health and run the stuck-jobs runbook.
+      - alert: ReviewLensLlmLatencyHigh
+        expr: >-
+          histogram_quantile(0.95,
+            sum by (le, provider) (rate(reviewlens_llm_request_duration_seconds_bucket[10m]))) > 30
+        for: 10m
+        labels:
+          severity: info
+          service: reviewlens-worker
+        annotations:
+          summary: Local LLM p95 latency above 30 seconds
+          description: Local Ollama inference is expected to be slow on CPU/Metal; adjust only with measured capacity.
+      - alert: ReviewLensPublicationUnknown
+        expr: increase(reviewlens_publication_attempts_total{outcome="unknown"}[15m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+          service: reviewlens-worker
+        annotations:
+          summary: Publication outcome unknown requires operator reconciliation
+          description: Follow docs/runbooks/publish-unknown.md; never blindly retry.

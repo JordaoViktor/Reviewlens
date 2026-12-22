@@ -13,6 +13,7 @@ import httpx
 from reviewlens.agents.candidates import Candidate, CandidateBatch, ProviderHealth, SummaryOutput
 from reviewlens.agents.prompts import system_prompt, user_prompt
 from reviewlens.config import Settings
+from reviewlens.infrastructure.telemetry import trace_headers
 from reviewlens.review.redaction import redact_text
 
 logger = logging.getLogger(__name__)
@@ -340,7 +341,7 @@ class OllamaProvider:
                 timeout=float(self.settings.ollama_timeout_seconds),
                 transport=self._transport,
             ) as client:
-                response = await client.post("/api/chat", json=payload)
+                response = await client.post("/api/chat", json=payload, headers=trace_headers())
             if response.status_code != 200:
                 return None, f"http_{response.status_code}"
             data = response.json()

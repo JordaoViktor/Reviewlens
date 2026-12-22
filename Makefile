@@ -8,7 +8,7 @@ VENV := .venv/bin
 COMPOSE := docker compose
 E2E_API_PORT ?= 8010
 
-.PHONY: help bootstrap up up-observability down clean-demo migrate seed demo-review worker dispatcher reconcile \
+.PHONY: help bootstrap up up-observability up-logs down clean-demo migrate seed demo-review worker dispatcher reconcile \
 	lint typecheck test test-unit test-integration test-security test-all test-e2e eval-fake eval-local eval-report mcp \
 	contracts check-contracts logs psql fmt
 
@@ -29,7 +29,10 @@ up: ## Start demo infrastructure with Docker Compose
 	@echo "API http://127.0.0.1:8000 - Web http://127.0.0.1:3000"
 
 up-observability: ## Start demo plus Prometheus/Grafana/OTel profile
-	$(COMPOSE) --profile demo --profile observability up -d --build
+	OTEL_EXPORTER_OTLP_ENDPOINT=$${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318} $(COMPOSE) --profile demo --profile observability up -d --build
+
+up-logs: ## Start demo plus Prometheus/Grafana/Jaeger and Elasticsearch/Kibana log profile
+	OTEL_EXPORTER_OTLP_ENDPOINT=$${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318} $(COMPOSE) --profile demo --profile observability --profile logs up -d --build
 
 down: ## Stop containers (preserves the PostgreSQL volume)
 	$(COMPOSE) down

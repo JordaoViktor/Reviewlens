@@ -6,7 +6,10 @@ import logging
 import re
 import sys
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
+
+from reviewlens.infrastructure.telemetry import current_trace_ids
 
 request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="-")
 run_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("run_id", default="-")
@@ -41,18 +44,33 @@ class JsonLogFormatter(logging.Formatter):
         for key in ("stage", "duration_ms", "status", "outcome", "error_code"):
             value = getattr(record, key, None)
             if value is not None:
-                payload[key] = value
+                payload[key] = redact_log_value(value) if isinstance(value, str) else value
+        trace_id, span_id = current_trace_ids()
+        if trace_id:
+            payload["trace_id"] = trace_id
+        if span_id:
+            payload["span_id"] = span_id
         if record.exc_info:
             payload["exception"] = redact_log_value(self.formatException(record.exc_info))
         return json.dumps(payload, separators=(",", ":"))
 
 
-def configure_logging(level: str = "INFO") -> None:
+def configure_logging(level: str = "INFO", *, file_path: str = "") -> None:
     root = logging.getLogger()
     root.handlers.clear()
+    formatter = JsonLogFormatter()
     handler = logging.StreamHandler(sys.stderr)
-    handler.setFormatter(JsonLogFormatter())
+    handler.setFormatter(formatter)
     root.addHandler(handler)
+    if file_path:
+        try:
+            target = Path(file_path)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            file_handler = logging.FileHandler(target, encoding="utf-8")
+            file_handler.setFormatter(formatter)
+            root.addHandler(file_handler)
+        except OSError:
+            root.warning("log_file_unavailable")
     root.setLevel(level.upper())
     for noisy in ("uvicorn.access", "httpcore", "httpx", "sqlalchemy.engine"):
         logging.getLogger(noisy).setLevel(logging.WARNING)

@@ -198,7 +198,7 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     settings = get_settings()
-    configure_logging(settings.log_level)
+    configure_logging(settings.log_level, file_path=settings.log_file_path)
 
     if args.command == "seed":
         result = asyncio.run(_seed(settings))

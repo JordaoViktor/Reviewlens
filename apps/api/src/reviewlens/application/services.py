@@ -20,6 +20,7 @@ from reviewlens.infrastructure.security import (
     hash_password,
     hash_token,
 )
+from reviewlens.infrastructure.telemetry import with_trace_context
 from reviewlens.review.gate import GateResult, evaluate_gate, normalize_policy
 from reviewlens.review.snapshot import Snapshot
 
@@ -318,11 +319,13 @@ async def create_review_run(
             workspace_id=workspace_id,
             event_type="review.requested",
             aggregate_id=run.id,
-            payload={
-                "run_id": str(run.id),
-                "workspace_id": str(workspace_id),
-                "queue": "review",
-            },
+            payload=with_trace_context(
+                {
+                    "run_id": str(run.id),
+                    "workspace_id": str(workspace_id),
+                    "queue": "review",
+                }
+            ),
         )
     )
     add_audit(

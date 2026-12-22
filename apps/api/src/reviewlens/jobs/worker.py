@@ -24,7 +24,16 @@ from reviewlens.errors import (
 )
 from reviewlens.infrastructure import models
 from reviewlens.infrastructure.github import GitHubClientProtocol
-from reviewlens.infrastructure.telemetry import ACTIVE_JOBS, LEASE_RECOVERY, QUEUE_AGE
+from reviewlens.infrastructure.telemetry import (
+    ACTIVE_JOBS,
+    JOB_RETRIES,
+    LEASE_RECOVERY,
+    QUEUE_AGE,
+    REVIEW_OUTCOMES,
+    WORKER_JOBS,
+    trace_context_from_payload,
+    traced_span,
+)
 from reviewlens.jobs.queue import backoff_seconds
 from reviewlens.publishing.service import process_publication_job
 
@@ -76,6 +85,7 @@ async def _mark_run_failed(
         target_id=run.id,
         metadata={"error_code": error_code[:80], "reason": message[:200]},
     )
+    REVIEW_OUTCOMES.labels("failed").inc()
 
 
 async def _exec_hard_job(
@@ -142,6 +152,7 @@ async def process_next_job(
 
     if job.state == JobState.RUNNING.value:
         LEASE_RECOVERY.labels(queue).inc()
+        WORKER_JOBS.labels(queue, "lease_recovered").inc()
         if job.attempts >= job.max_attempts:
             job.state = JobState.FAILED.value
             job.finished_at = now
@@ -178,14 +189,20 @@ async def process_next_job(
         _heartbeat_loop(session, job_id, payload, settings, worker_id)
     )
     try:
-        await _exec_hard_job(
-            session,
-            job,
-            settings=settings,
-            worker_id=worker_id,
-            github_client=github_client,
-            provider=provider,
-        )
+        parent_context = trace_context_from_payload(payload)
+        with traced_span(
+            "job.process",
+            {"queue": queue, "job_kind": kind, "workspace_id": str(workspace_id)},
+            parent_context=parent_context,
+        ):
+            await _exec_hard_job(
+                session,
+                job,
+                settings=settings,
+                worker_id=worker_id,
+                github_client=github_client,
+                provider=provider,
+            )
     except (RunCancelled, RunSuperseded) as exc:
         await session.rollback()
         await _finish_job(
@@ -195,6 +212,7 @@ async def process_next_job(
             state=JobState.CANCELLED.value,
             last_error=exc.code,
         )
+        WORKER_JOBS.labels(queue, "cancelled").inc()
         return True
     except Exception as exc:
         await session.rollback()
@@ -211,6 +229,8 @@ async def process_next_job(
             fresh.lease_expires_at = None
             fresh.last_error = code[:200]
             await session.commit()
+            JOB_RETRIES.labels(queue).inc()
+            WORKER_JOBS.labels(queue, "retry").inc()
             logger.info(
                 "job_retry_scheduled",
                 extra={"stage": "worker", "status": "retry", "error_code": code[:80]},
@@ -244,6 +264,7 @@ async def process_next_job(
                 publication.error_code = "worker_error_after_claim"
                 publication.error_message_safe = "Worker failed after claiming publication; operator review required."
         await session.commit()
+        WORKER_JOBS.labels(queue, "failed").inc()
         logger.warning(
             "job_failed",
             extra={"stage": "worker", "status": "failed", "error_code": code[:80]},
@@ -265,6 +286,7 @@ async def process_next_job(
         state=JobState.SUCCEEDED.value,
         last_error=None,
     )
+    WORKER_JOBS.labels(queue, "succeeded").inc()
     return True
 
 

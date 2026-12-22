@@ -1,0 +1,55 @@
+receivers:
+  filelog:
+    include:
+      - /var/log/reviewlens/*.log
+    start_at: beginning
+    include_file_name: true
+    include_file_path: true
+    operators:
+      - type: json_parser
+        parse_from: body
+        timestamp:
+          parse_from: attributes.ts
+          layout: "%Y-%m-%dT%H:%M:%S.%f%z"
+        severity:
+          parse_from: attributes.level
+          mapping:
+            info: info
+            warning: warn
+            error: error
+            critical: fatal
+      - type: move
+        from: attributes.message
+        to: body
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 192
+    spike_limit_mib: 64
+  batch: {}
+
+exporters:
+  elasticsearch:
+    endpoints:
+      - http://elasticsearch:9200
+    logs_index: reviewlens-logs
+    sending_queue:
+      enabled: true
+      queue_size: 100
+    retry_on_failure:
+      enabled: true
+      initial_interval: 2s
+      max_interval: 30s
+  debug:
+    verbosity: basic
+
+service:
+  telemetry:
+    logs:
+      level: info
+  pipelines:
+    logs:
+      receivers: [filelog]
+      processors: [memory_limiter, batch]
+      exporters: [elasticsearch, debug]

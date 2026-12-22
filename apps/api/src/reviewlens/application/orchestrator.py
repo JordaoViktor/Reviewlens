@@ -37,6 +37,8 @@ from reviewlens.infrastructure.github import (
 from reviewlens.infrastructure.telemetry import (
     FINDINGS_CREATED,
     GATE_OUTCOMES,
+    REVIEW_OUTCOMES,
+    SCANNER_DURATION,
     SCANNER_RUNS,
     STAGE_DURATION,
     traced_span,
@@ -482,6 +484,9 @@ async def process_review_job(
                 )
             )
             SCANNER_RUNS.labels(outcome.adapter, outcome.status).inc()
+            SCANNER_DURATION.labels(outcome.adapter, outcome.status).observe(
+                max(0, outcome.elapsed_ms) / 1000.0
+            )
         run.coverage = {
             **(run.coverage or {}),
             "scanners": scan_result.coverage.get("scanners", {}),
@@ -743,6 +748,7 @@ async def process_review_job(
             raise TerminalError("run_status_conflict")
         await session.commit()
         GATE_OUTCOMES.labels(gate_result.state.value).inc()
+        REVIEW_OUTCOMES.labels(final_status).inc()
         STAGE_DURATION.labels("validate").observe(time.perf_counter() - validate_started)
         logger.info(
             "review_completed",

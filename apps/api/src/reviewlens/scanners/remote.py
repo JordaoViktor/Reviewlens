@@ -6,6 +6,7 @@ import httpx
 
 from reviewlens.config import Settings
 from reviewlens.errors import TransientError
+from reviewlens.infrastructure.telemetry import trace_headers, traced_span
 from reviewlens.review.diffparse import FileDiff
 from reviewlens.review.evidence import ValidatedFinding
 from reviewlens.review.snapshot import Snapshot
@@ -62,6 +63,7 @@ async def run_scanners_remote(
         raise TransientError("scanner_service_url_missing")
     artifact = snapshot.to_artifact(diffs, [])
     headers = {"X-Scanner-Token": settings.scanner_service_token} if settings.scanner_service_token else {}
+    headers.update(trace_headers())
     payload = {
         "workspace_id": workspace_id,
         "run_id": run_id,
@@ -69,8 +71,9 @@ async def run_scanners_remote(
         "policy": policy,
     }
     try:
-        async with httpx.AsyncClient(timeout=float(settings.scanner_timeout_seconds * 4 + 30)) as client:
-            response = await client.post(f"{url}/v1/scan", json=payload, headers=headers)
+        with traced_span("scanner.remote_request", {"scanner.remote": True}):
+            async with httpx.AsyncClient(timeout=float(settings.scanner_timeout_seconds * 4 + 30)) as client:
+                response = await client.post(f"{url}/v1/scan", json=payload, headers=headers)
     except httpx.HTTPError as exc:
         raise TransientError("scanner_service_unreachable") from exc
     if response.status_code in {401, 403}:

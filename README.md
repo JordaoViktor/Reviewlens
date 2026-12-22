@@ -101,8 +101,10 @@ Open http://127.0.0.1:3000 and sign in with the credentials from `demo-credentia
 banner confirms that no GitHub requests are made and publishing is disabled.
 
 Alternatively, `make up` starts the Docker Compose demo profile (API, web, dispatcher, worker,
-restricted scanner, PostgreSQL, Redis). Docker was not available in the verification environment, so
-the Compose path is documented but marked unverified in `docs/verification.md`.
+restricted scanner, PostgreSQL, Redis). `make up-observability` adds Prometheus/Grafana/OTel/Jaeger and
+`make up-logs` adds the Elasticsearch/Kibana log profile. Docker was not available in the verification
+environment, so the Compose runtime paths remain marked unverified; configuration is validated by
+`docker compose config` and documented in `docs/engineering-lab/OBSERVABILITY.md`.
 
 ## Optional GitHub App
 

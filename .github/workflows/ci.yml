@@ -63,6 +63,28 @@ jobs:
       - name: Security regression tests
         working-directory: apps/api
         run: uv run pytest tests/security -q
+      - name: Migration cycle check
+        working-directory: apps/api
+        run: |
+          uv run alembic upgrade head
+          uv run alembic downgrade base
+          uv run alembic upgrade head
+      - name: Validate observability configuration
+        working-directory: apps/api
+        run: |
+          uv run python - <<'PY'
+          import json
+          from pathlib import Path
+          import yaml
+          for path in (
+              "../../infra/otel/collector.yaml",
+              "../../infra/otel/collector-logs.yaml",
+              "../../infra/prometheus/alerts.yml",
+              "../../infra/prometheus/prometheus.yml",
+          ):
+              yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+          json.loads(Path("../../infra/grafana/dashboards/reviewlens.json").read_text(encoding="utf-8"))
+          PY
       - name: Deterministic evaluation
         working-directory: apps/api
         run: uv run python -m reviewlens.evaluation.cli --provider fake --results-dir ../../evals/results --no-store
@@ -173,11 +195,17 @@ jobs:
             apps/web/test-results
           if-no-files-found: ignore
 
-  scanner-image:
-    name: Scanner image build
+  container-images:
+    name: Container image build and Compose validation
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Validate Compose profiles
+        run: docker compose --profile demo --profile observability --profile logs config --quiet
+      - name: Build API image
+        run: docker build -f apps/api/Dockerfile -t reviewlens-api:ci .
+      - name: Build web image
+        run: docker build -f apps/web/Dockerfile -t reviewlens-web:ci .
       - name: Build restricted scanner image
         run: docker build -f apps/scanner/Dockerfile -t reviewlens-scanner:ci .
 

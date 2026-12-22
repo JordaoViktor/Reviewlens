@@ -6,7 +6,8 @@ Updated 2026-12-22.
 
 - Phase 0: **Complete**.
 - Phase 1: **Mock/contract implementation complete; live verification blocked on owner GitHub App setup**.
-- Phases 2–7: Not started.
+- Phase 2: **Code/config/local verification complete; Docker runtime gate blocked (daemon unavailable)**.
+- Phases 3–7: Not started.
 
 ## Concluído (completed)
 
@@ -28,6 +29,22 @@ Updated 2026-12-22.
 - Phase 1 regression verification: 130 backend tests passed, 16 frontend tests passed, 3 E2E passed,
   lint/typecheck clean, fake eval invariants passed, demo-review passed, contracts regenerated.
 
+## Concluído (Phase 2)
+
+- Compose hardening/limits/log rotation/healthchecks, optional `logs` profile (Elasticsearch/Kibana/OTel
+  log collector) alongside `observability`; `make up-observability`/`up-logs`; all loopback-bound.
+- OpenTelemetry trace propagation through API middleware, outbox payloads, job worker, remote scanner
+  requests/service and Ollama HTTP calls; trace IDs in redacted JSON logs; graceful provider flush.
+- Metrics: queue depth/oldest age, worker outcomes/retries, outbox retries, DB latency by operation,
+  LLM calls/latency/timeouts, scanner duration/outcomes, review terminal outcomes, HTTP count/latency.
+- Prometheus alert rules, extended Grafana dashboard, OTLP→Jaeger collector config, filelog→Elasticsearch
+  log collector config, observability runbook with local SLOs (`docs/engineering-lab/OBSERVABILITY.md`).
+- CI extended for migration cycle, observability config validation, Compose validation and API/web/scanner
+  image builds.
+- Verification: 134 backend tests, 16 frontend tests, fake eval invariants, real local metric samples,
+  redacted log sample, 59-span local OTLP trace capture with linked API→worker→review/LLM trace, migration
+  cycle and Compose config validation passed.
+
 ## Em andamento / next concrete step
 
 - Owner action required for live Phase 1: register GitHub App (metadata/contents/pull-requests read),
@@ -39,7 +56,9 @@ Updated 2026-12-22.
 ## Bloqueado (blocked)
 
 - Live GitHub App installation/PR review records: no credentials/installation/tunnel authorized yet.
-- Docker Compose and observability runtime: Docker daemon unavailable on this machine.
+- Docker Compose and observability runtime (Prometheus/Grafana/Jaeger/Elasticsearch/Kibana, alert
+  trigger/recovery, scanner egress test, screenshots): Docker daemon unavailable on this machine.
+- Remote GitHub Actions execution for new CI steps: workflow validated locally only.
 - Local Ollama run: Ollama server not running (binary present).
 - Semgrep binary absent locally (adapter reports unavailable; Go coverage intentionally partial).
 - Live publication: intentionally disabled; requires separate Phase 7 owner authorization.

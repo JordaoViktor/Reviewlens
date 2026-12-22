@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from reviewlens.config import Settings, get_settings
+from reviewlens.infrastructure.telemetry import instrument_engine
 
 
 class Database:
@@ -26,6 +27,7 @@ class Database:
         self.session_factory: async_sessionmaker[AsyncSession] = async_sessionmaker(
             self.engine, expire_on_commit=False, class_=AsyncSession
         )
+        instrument_engine(self.engine)
 
     def session(self) -> AsyncSession:
         return self.session_factory()

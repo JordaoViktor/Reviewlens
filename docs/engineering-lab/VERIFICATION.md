@@ -85,3 +85,28 @@ Blocked live verification (owner action required; not claimed as passing):
 - `make check-contracts` was run after regeneration; it reports a diff only because the new contract
   artifacts are uncommitted in this worktree (re-running generation is deterministic). It will pass
   after the owner commits.
+
+## Phase 2 verification
+
+Commands run after Phase 2 implementation on 2026-12-22:
+
+| Command | Result |
+|---|---|
+| `ruff check src tests` / `mypy src` | Passed (75 source files) |
+| `pytest -o addopts=--strict-markers` | **134 passed** in 23.62s (4 new observability tests) |
+| `pnpm lint` / `pnpm typecheck` / `pnpm test` | Clean; 16 tests passed |
+| `python -m reviewlens.evaluation.cli --provider fake --no-store` | Invariants passed; 12 cases |
+| `docker compose --profile demo --profile observability --profile logs config --quiet` | Exit 0 |
+| YAML/JSON parse of observability configs + dashboard + CI workflow | Passed |
+| Migration cycle on disposable DB | Passed: upgrade head → downgrade base → upgrade head |
+| Native API/worker run on disposable `reviewlens_phase2` DB | Review completed; real `/metrics` samples captured |
+| Local mock OTLP HTTP collector run | 59 spans exported; request → job → review/LLM spans share trace id |
+| Log redaction check on sampled JSON log/metrics | No demo password, session secret or token found |
+
+Captured metric samples included `reviewlens_http_requests_total`/latency, scanner outcomes and
+duration, LLM calls/latency, gate outcomes, queue depth/oldest age, worker job outcomes, DB query
+latency by operation, and review terminal outcomes.
+
+Blocked at Phase 2 gate (not claimed as passing): Docker Compose runtime, Prometheus/Grafana/Jaeger
+containers, Elasticsearch/Kibana ingestion, remote scanner network egress test, and remote GitHub
+Actions execution. See `OBSERVABILITY.md` for details and follow-up steps.

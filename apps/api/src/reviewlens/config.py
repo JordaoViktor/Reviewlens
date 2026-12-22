@@ -79,6 +79,7 @@ class Settings(BaseSettings):
     metrics_token: str = ""
     worker_metrics_port: int = 9100
     log_level: str = "INFO"
+    log_file_path: str = ""
     demo_admin_email: str = "demo@reviewlens.local"
     demo_admin_password: str = ""
     demo_workspace_name: str = "ReviewLens Demo"
