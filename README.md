@@ -10,11 +10,36 @@ LangGraph + Ollama · read-only MCP · Next.js · Playwright.
 
 ## Status
 
-Portfolio-grade reference implementation with a complete offline demo. The local demo requires no
-GitHub credentials and no paid inference API. Real GitHub App integration and publishing are opt-in
-and were validated against a stub client, not a live installation (see `docs/verification.md`).
+Local-first AI engineering lab: all seven implementation phases (baseline audit, GitHub read-only
+integration, observability, LLMOps, MLOps, AIOps, and local Kubernetes/Nginx/Terraform) are
+implemented and verified locally without cloud provisioning, paid model APIs or published secrets.
+
+- **Tests/verification snapshot:** 156 backend tests, 16 frontend tests, 3 Playwright E2E, migration
+  upgrade/downgrade cycles, LLMOps/AIOps evaluation invariants, Compose observability runtime, and a
+  local kind + Nginx rollout/rollback run. See `docs/engineering-lab/VERIFICATION.md`.
+- **Demo safety:** the offline demo requires no GitHub credentials and no paid inference API; demo
+  mode never calls GitHub and never publishes.
+- **GitHub live status:** read-only GitHub App code is implemented and covered with mock-transport
+  tests (discovery, allowlist, webhooks, pagination, stale heads, rate limits). Live installation
+  review records and live publishing remain blocked on owner credentials/approval.
 
 ![Workspace overview](docs/screenshots/overview.png)
+
+Real local screenshots: `docs/screenshots/portfolio-review.png`,
+`portfolio-evaluations.png`, `portfolio-incidents.png`, and `observability-*.png`.
+
+## What remains (explicitly pending, not claimed as done)
+
+| Item | Blocker / next owner action |
+|---|---|
+| Live GitHub App installation + two read-only PR review records | Register/install App on selected repos, provide ignored/mounted secrets and HTTPS webhook tunnel (`docs/engineering-lab/RUNBOOK-github-read-only.md`) |
+| Live GitHub `COMMENT` publication | Separate explicit owner authorization; publishing remains disabled by default |
+| Remote GitHub Actions execution of the extended CI | Workflow YAML validated locally; no remote CI run triggered |
+| Real local Ollama v1-vs-v2 model comparison | Start local Ollama and pull a model; unavailable Ollama is handled as skipped, fake provider is the deterministic CI path |
+| Live Alertmanager→webhook Compose ingestion + live optional PulseAPI/Elasticsearch/Jaeger AIOps telemetry | Config/adapters and ASGI webhook tests pass; full live collection was not rerun after a local Docker disk/build incident |
+| Production MLOps labels/larger dataset | Owner/real repository data needed; current 19-case curated dataset is advisory-only |
+| Semgrep/ESLint local binaries | Not installed in the verification environment; adapters report `unavailable` rather than false passes |
+| External portfolio publication | Owner review/approval required; `docs/portfolio/PUBLICATION.md` |
 
 ## What it does
 
@@ -67,6 +92,10 @@ flowchart TD
   MCP[Read-only MCP server] --> API
   API --> O[Prometheus / OpenTelemetry]
   W --> O
+  API --> EVAL[LLMOps evaluations + MLOps advisory registry]
+  W --> ML[Advisory MLOps inference]
+  API --> AIOPS[AIOps incidents + bounded telemetry]
+  AIOPS --> O
 ```
 
 The analysis worker has no GitHub write credential. Broker messages carry identifiers only, never
@@ -101,10 +130,10 @@ Open http://127.0.0.1:3000 and sign in with the credentials from `demo-credentia
 banner confirms that no GitHub requests are made and publishing is disabled.
 
 Alternatively, `make up` starts the Docker Compose demo profile (API, web, dispatcher, worker,
-restricted scanner, PostgreSQL, Redis). `make up-observability` adds Prometheus/Grafana/OTel/Jaeger and
-`make up-logs` adds the Elasticsearch/Kibana log profile. Docker was not available in the verification
-environment, so the Compose runtime paths remain marked unverified; configuration is validated by
-`docker compose config` and documented in `docs/engineering-lab/OBSERVABILITY.md`.
+restricted scanner, PostgreSQL, Redis). `make up-observability` adds Prometheus/Grafana/OTel/Jaeger
+and Alertmanager; `make up-logs` adds the Elasticsearch/Kibana log profile. The Compose stack was
+built and validated locally with real metrics/traces/redacted logs, a triggered/recovered alert and
+scanner egress isolation (`docs/engineering-lab/OBSERVABILITY.md`).
 
 ## Optional GitHub App
 
@@ -162,6 +191,15 @@ k8s-down` deletes the local cluster. `make tf-validate` runs the local-only Terr
 (`infra/terraform/kind`, kubernetes provider against kind; no cloud/paid resources). See
 `docs/engineering-lab/KUBERNETES.md`.
 
+## Portfolio, demo and screenshots
+
+- `docs/portfolio/README.md` — index, quickstarts, demo script and publication checklist.
+- `docs/portfolio/EVIDENCE-MATRIX.md` — phase-by-phase requirement → implementation → real command →
+  measured evidence → limitations.
+- `docs/portfolio/DEMO-SCRIPT.md` — 10–15 minute local walkthrough.
+- `docs/engineering-lab/` — detailed runbooks for each phase (`LLMOPS.md`, `MLOPS.md`, `AIOPS.md`,
+  `OBSERVABILITY.md`, `KUBERNETES.md`, `VERIFICATION.md`, `STATUS.md`, `BACKLOG.md`).
+
 ## Optional local Ollama
 
 ```bash
@@ -202,7 +240,7 @@ Sample Claude Code / Cursor configuration (verify current client syntax before u
 }
 ```
 
-## Tests and evaluation
+## Tests, evaluations and delivery checks
 
 ```bash
 make lint typecheck      # Ruff + ESLint, mypy strict + tsc strict
@@ -214,11 +252,15 @@ make eval-fake           # deterministic v1 static vs static+fake-AI comparison
 make eval-v2             # deterministic v2 suite (Go/pt-BR/traps, prompt v2)
 make eval-prompts        # compare prompt v1 vs v2 with fake provider
 make eval-local          # optional local Ollama comparison (skips if unavailable)
-make eval-report         # latest evaluation summary
+make aiops-eval          # AIOps replay fixtures: baseline vs fake/adversarial AI
+make ml-dataset ml-train ml-status ml-drift ml-rollback   # local advisory MLOps (requires mlops extra)
+make k8s-cluster k8s-images k8s-deploy                    # local kind + Kustomize + Nginx
+bash scripts/k8s-rollout-check.sh                         # rollout + rollback validation
+make tf-validate                                          # local-only Terraform study target
 ```
 
-Measured results are recorded in `docs/verification.md` and `docs/evaluation.md`. No coverage, CI or
-security badge is claimed without evidence.
+Measured results are recorded in `docs/engineering-lab/VERIFICATION.md` and `docs/evaluation.md`.
+No coverage, CI or security badge is claimed without evidence.
 
 ## Security model
 
@@ -239,18 +281,24 @@ See `docs/threat-model.md` and `SECURITY.md`.
 
 ## Known limitations
 
-- Docker Compose/observability were validated locally (see `docs/engineering-lab/OBSERVABILITY.md`);
-  the Celery/Redis broker path, live GitHub App calls and live GitHub publishing remain unverified.
+- Docker Compose/observability and local kind/Nginx/Terraform were validated locally (see
+  `docs/engineering-lab/OBSERVABILITY.md` and `KUBERNETES.md`); the Celery/Redis broker path, live
+  GitHub App calls, live GitHub publishing and remote GitHub Actions execution remain unverified.
 - Real local Ollama prompt-v1-vs-v2 comparison requires starting Ollama and pulling a model; the fake
   provider is the deterministic CI path, and unavailable Ollama is reported as skipped rather than fail.
+- AIOps live Alertmanager→webhook Compose ingestion and live optional PulseAPI/Elasticsearch/Jaeger
+  telemetry were not rerun after a local Docker disk/build incident; webhook behavior and evaluation
+  use real ASGI tests and synthetic replay fixtures.
+- MLOps numbers come from a small 19-case curated dataset with a proxy label; the model is advisory
+  only and promotion/rollback are manual.
 - Semgrep was not installed locally; its adapter is implemented and reported as `unavailable` in
   diagnostics instead of reporting zero findings.
 - ESLint handles JavaScript; TypeScript files are covered by the built-in `js_basic` rules and are
   recorded as not configured for ESLint.
 - The AI evaluation with a real local model is slow; the fake provider is the deterministic CI path.
 - Test-gap and performance AI findings are heuristics, not measured coverage or benchmarks.
-- ReviewLens does not prove the absence of vulnerabilities, does not replace human review, and does not
-  auto-approve or merge.
+- ReviewLens does not prove the absence of vulnerabilities, does not replace human review, does not
+  auto-approve/merge and never auto-remediates incidents.
 
 ## Portfolio and evidence
 

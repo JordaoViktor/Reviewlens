@@ -112,15 +112,21 @@ Updated 2026-12-22.
 - Updated plan/status/verification/backlog/README evidence cross-links.
 - No external publication, comment, paid service or unapproved action executed.
 
-## Em andamento / next concrete step
+## O que falta / next concrete actions
 
-- Owner action required for live Phase 1: register GitHub App (metadata/contents/pull-requests read),
+- Owner action for live GitHub read-only: register GitHub App (metadata/contents/pull-requests read),
   install on selected GoBench and DocuMind repositories only, provide ignored/mounted secrets and an
-  approved HTTPS webhook tunnel, then follow `RUNBOOK-github-read-only.md`.
-- After live GitHub read-only review records exist, start Phase 2 (Compose/observability) with Docker
-  daemon available; otherwise prepare source/tests only and mark runtime checks blocked.
+  approved HTTPS webhook tunnel, then follow `RUNBOOK-github-read-only.md` and capture two live
+  read-only PR review records.
+- Live GitHub `COMMENT` publication remains disabled and requires separate explicit owner approval.
+- Trigger/verify remote GitHub Actions CI (workflow YAML validated locally; no remote run yet).
+- Optional real local Ollama prompt v1-vs-v2 comparison (start Ollama and pull a model).
+- Optional live Alertmanager→webhook Compose ingestion and live PulseAPI/Elasticsearch/Jaeger AIOps
+  telemetry collection.
+- Owner data for production MLOps labels/larger dataset; local dataset remains advisory.
+- External portfolio publication after owner review (`docs/portfolio/PUBLICATION.md`).
 
-## Bloqueado (blocked)
+## Bloqueado / not claimed as done
 
 - Live GitHub App installation/PR review records: no credentials/installation/tunnel authorized yet.
 - Docker Compose/observability/log stack: **verified locally** (all services up, real metrics/traces/logs,
@@ -134,21 +140,28 @@ Updated 2026-12-22.
 - Live Alertmanager→webhook Compose ingestion and live optional PulseAPI/Elasticsearch/Jaeger AIOps
   telemetry: config/adapter tests pass; full Compose rebuild/runtime not re-run after the local
   Docker disk/build incident.
-- Phase 7 portfolio evidence: remaining quickstarts/screenshots/evidence matrix and any owner-approved
-  publication work.
+- Phase 7 external publication/PR/portfolio posting: prepared locally; requires explicit owner approval.
 - Semgrep binary absent locally (adapter reports unavailable; Go coverage intentionally partial).
 - Live publication: intentionally disabled; requires separate Phase 7 owner authorization.
 
 ## Decisions
 
-- No new dependency introduced; existing GitHub client, webhook, snapshots, outbox, review flow and UI
-  reused. Go coverage added through existing Semgrep rule/config boundary rather than a new binary.
-- `GITHUB_ALLOWED_REPOSITORIES` empty preserves legacy tests; runbook recommends explicit allowlist.
-- Historical documentation test count (120) corrected to measured 119 at baseline; now 130 with Phase 1.
+- Existing GitHub client, webhook, snapshots, outbox, review flow and UI were reused for Phase 1; Go
+  coverage uses existing Semgrep rules rather than a new binary.
+- `GITHUB_ALLOWED_REPOSITORIES` empty preserves legacy tests; runbook recommends an explicit allowlist.
+- LLMOps keep v1 default for compatibility, add v2 opt-in/canary; prompt hashes and graph version stored.
+- MLOps uses an optional `mlops` extra for scikit-learn/MLflow training; runtime inference is stdlib-only
+  and local MLflow uses sqlite with a local JSON registry/manual promotion.
+- AIOps is additive; alerts/telemetry are bounded, redacted and untrusted; comparisons/validation are
+  deterministic before optional AI interpretation; no remediation.
+- Local kind/kustomize + Nginx and a local-only Terraform study target; no cloud/paid infrastructure.
+- Historical test count 120 corrected to measured 119 at baseline; current suite is 156 backend tests.
 
 ## Known risks / limitations
 
-- Git working tree contains uncommitted Phase 1 changes; owner should review before committing.
+- Docker Compose/kind stacks use local demo credentials and ephemeral data; never reuse outside local.
 - Go symbol extraction still returns empty symbols (Python/JS/TS only); Semgrep availability is required
   for Go gate completeness, so offline Go reviews are inconclusive until Semgrep is installed.
-- Real GitHub API behavior beyond mock transport remains unverified until live setup.
+- Real GitHub API behavior beyond mock transport remains unverified until owner setup.
+- AIOps/MLOps/LLMOps results are local/synthetic/advisory unless real owner data or live services are
+  configured; see the "What remains" section above.
