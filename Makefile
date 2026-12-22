@@ -9,7 +9,7 @@ COMPOSE := docker compose
 E2E_API_PORT ?= 8010
 
 .PHONY: help bootstrap up up-observability up-logs down clean-demo migrate seed demo-review worker dispatcher reconcile \
-	lint typecheck test test-unit test-integration test-security test-all test-e2e eval-fake eval-v2 eval-prompts eval-local eval-report ml-dataset ml-train ml-status ml-promote ml-rollback ml-drift aiops-eval mcp \
+	lint typecheck test test-unit test-integration test-security test-all test-e2e eval-fake eval-v2 eval-prompts eval-local eval-report ml-dataset ml-train ml-status ml-promote ml-rollback ml-drift aiops-eval k8s-cluster k8s-images k8s-deploy k8s-down tf-validate mcp \
 	contracts check-contracts logs psql fmt
 
 help: ## Show available targets
@@ -124,6 +124,33 @@ ml-drift: ## Explainable mean-shift drift report vs the active model
 
 aiops-eval: ## Evaluate AIOps replay incidents (deterministic baseline vs fake/adversarial AI)
 	cd $(API_DIR) && $(VENV)/python -m reviewlens.aiops.cli evaluate --dataset ../../evals/aiops/incidents-v1.json
+
+k8s-cluster: ## Create the local kind cluster (no cloud)
+	kind create cluster --config infra/k8s/kind-config.yaml --wait 120s
+
+k8s-images: ## Build and load Phase 6 images into the local kind cluster
+	docker build -f apps/api/Dockerfile -t reviewlens-api:phase6 .
+	docker tag reviewlens-api:phase6 reviewlens-dispatcher:phase6
+	docker tag reviewlens-api:phase6 reviewlens-worker:phase6
+	docker build -f apps/web/Dockerfile -t reviewlens-web:phase6 .
+	docker build -f apps/scanner/Dockerfile -t reviewlens-scanner:phase6 .
+	kind load docker-image reviewlens-api:phase6 reviewlens-dispatcher:phase6 reviewlens-worker:phase6 reviewlens-web:phase6 reviewlens-scanner:phase6 --name reviewlens
+
+k8s-deploy: ## Apply local Kubernetes manifests via kustomize
+	@if kubectl get namespace reviewlens >/dev/null 2>&1; then 		kubectl -n reviewlens delete job reviewlens-migrate reviewlens-seed --ignore-not-found; 	fi
+	kubectl apply -k infra/k8s/base
+	kubectl -n reviewlens wait --for=condition=complete job/reviewlens-migrate --timeout=180s
+	kubectl -n reviewlens wait --for=condition=complete job/reviewlens-seed --timeout=180s
+	kubectl -n reviewlens rollout status deployment/api deployment/dispatcher deployment/worker deployment/web deployment/scanner deployment/nginx --timeout=180s
+
+k8s-down: ## Delete the local kind cluster
+	kind delete cluster --name reviewlens
+
+tf-validate: ## Terraform fmt/validate/plan for the local kind study target (no cloud)
+	terraform -chdir=infra/terraform/kind init -backend=false
+	terraform -chdir=infra/terraform/kind fmt -check -diff
+	terraform -chdir=infra/terraform/kind validate
+	terraform -chdir=infra/terraform/kind plan -input=false -lock=false
 
 mcp: ## Run the read-only MCP stdio server (requires MCP_READ_TOKEN)
 	cd $(API_DIR) && $(VENV)/python -m reviewlens.mcp.server

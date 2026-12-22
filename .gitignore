@@ -33,3 +33,7 @@ apps/web/playwright-report/
 apps/web/test-results/
 *.tsbuildinfo
 apps/web/AGENTS.md
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan

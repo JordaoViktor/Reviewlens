@@ -26,7 +26,7 @@ replacing existing components or creating competing services.
 | 3 | LLMOps | Versioned prompts/models, local traces, reproducible evaluations | Code/config/tests complete; local Ollama real-model comparison pending server/model; fake provider validated |
 | 4 | MLOps | End-to-end dataset/train/eval/track/advisory inference/monitor/rollback | Code/tests/local MLflow complete; advisory inference verified; production labels pending |
 | 5 | AIOps | Three controlled local incidents with evidence-based diagnoses | Code/tests/replay evaluation complete; live Alertmanager ingestion pending runtime rerun |
-| 6 | Kubernetes/Nginx/Terraform | Local cluster rollout/rollback, Terraform validate without cloud spend | Not started |
+| 6 | Kubernetes/Nginx/Terraform | Local cluster rollout/rollback, Terraform validate without cloud spend | Complete locally (kind + kustomize + Nginx + Terraform study; no cloud) |
 | 7 | Portfolio evidence | Reproducible quickstarts, screenshots, evidence matrix | Not started |
 
 ## Phase 1 design decisions (recorded before implementation)

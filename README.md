@@ -153,6 +153,15 @@ graph. Operators approve/dismiss hypotheses in `/incidents`; no remediation is e
 and missing telemetry is shown as missing. Run `make aiops-eval` for the synthetic replay evaluation.
 See `docs/engineering-lab/AIOPS.md`.
 
+## Local Kubernetes, Nginx and Terraform study
+
+`make k8s-cluster k8s-images k8s-deploy` creates a local kind cluster, loads images and applies
+kustomize manifests (API/web/worker/dispatcher/scanner/Postgres/Redis + Nginx NodePort 18080 with
+NetworkPolicies and probes). `bash scripts/k8s-rollout-check.sh` verifies rollout and rollback; `make
+k8s-down` deletes the local cluster. `make tf-validate` runs the local-only Terraform study target
+(`infra/terraform/kind`, kubernetes provider against kind; no cloud/paid resources). See
+`docs/engineering-lab/KUBERNETES.md`.
+
 ## Optional local Ollama
 
 ```bash

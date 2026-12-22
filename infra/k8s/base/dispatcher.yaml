@@ -1,0 +1,76 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dispatcher
+  namespace: reviewlens
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dispatcher
+  template:
+    metadata:
+      labels:
+        app: dispatcher
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: wait-for-schema
+          image: reviewlens-api:phase6
+          imagePullPolicy: IfNotPresent
+          command:
+            - /app/.venv/bin/python
+            - -c
+            - |
+              import os, time
+              import psycopg
+              url = os.environ["DATABASE_URL"].replace("postgresql+psycopg://", "postgresql://", 1)
+              deadline = time.time() + 180
+              while time.time() < deadline:
+                  try:
+                      with psycopg.connect(url, connect_timeout=2) as conn:
+                          conn.execute("SELECT 1 FROM alembic_version LIMIT 1")
+                      raise SystemExit(0)
+                  except SystemExit:
+                      raise
+                  except Exception:
+                      time.sleep(2)
+              raise SystemExit("schema_not_ready")
+          envFrom:
+            - secretRef:
+                name: reviewlens-secrets
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      containers:
+        - name: dispatcher
+          image: reviewlens-dispatcher:phase6
+          imagePullPolicy: IfNotPresent
+          command: ["/app/.venv/bin/python", "-m", "reviewlens.cli", "worker", "--queue", "dispatcher"]
+          envFrom:
+            - configMapRef:
+                name: reviewlens-config
+            - secretRef:
+                name: reviewlens-secrets
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 384Mi}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 256Mi}

@@ -80,8 +80,11 @@ Dependencies: Phase 2 real telemetry; PulseAPI local run for cross-project verif
 
 ## Phase 6 — Kubernetes / Nginx / Terraform
 
-- Local kind/k3d manifests or Helm chart, probes, resources, secrets, network policies; Nginx reverse
-  proxy; optional single-target Terraform study scaffold (validate only, no apply); rollout/rollback.
+- [x] Local kind cluster + kustomize manifests: probes, resources, non-root/read-only hardening, secrets, network policies, migrate/seed Jobs with wait-for-schema.
+- [x] Nginx reverse proxy (non-root, read-only, headers, body cap) via NodePort 18080; API/web/webhooks health routing validated.
+- [x] Local Terraform study target (kubernetes provider, local kind context): namespace/ConfigMap/ResourceQuota; init/validate/fmt/plan/apply verified; no cloud/paid.
+- [x] Rollout and rollback validated via script; scanner egress/API isolation verified in K8s.
+- [x] Docs/evidence and local kind/Terraform scope documented.
 
 Dependencies: container images from Phase 2; local cluster tooling.
 

@@ -245,3 +245,23 @@ Phase 5 implementation evidence:
 
 Not verified at runtime: live Alertmanager→webhook Compose ingestion and live PulseAPI/Elasticsearch/
 Jaeger telemetry collection (configs/adapter code tested with mocks/replay; no fabricated evidence).
+
+## Phase 6 verification
+
+| Command / check | Result |
+|---|---|
+| `kind --version` / `helm version` / `terraform version` | kind 0.33.0, helm 4.3.3, terraform 1.17.3 installed locally; kubectl existing |
+| `kind create cluster --config infra/k8s/kind-config.yaml` | Cluster `reviewlens` Ready (kindest/node:v1.37.0) |
+| `make k8s-images` equivalent builds + kind load | api/dispatcher/worker/web/scanner phase6 images built and loaded |
+| `kubectl apply -k infra/k8s/base` | Namespace/config/secret/services/deployments/jobs/network policies applied; policy warnings for postgres/redis baseline only |
+| Startup fixes | NetworkPolicy default-deny blocked migrate/seed egress initially; added migrate/seed to app-egress + wait-for-schema initContainers; re-applied; migrate/seed Jobs Completed |
+| `kubectl -n reviewlens get pods` | api, web, scanner, worker, dispatcher, nginx, postgres, redis Running/Ready; jobs Completed |
+| Nginx through host 18080 | `/healthz` 200 JSON, `/login` 200 HTML, `/api/v1/me` 401, security headers present |
+| K8s end-to-end review | Login via Nginx, request 202, run completed with gate fail, 6 findings, 4 AI agents (worker→scanner policy works) |
+| Scanner isolation | external egress and api egress blocked by NetworkPolicy; read-only rootfs/capDrop/no-new-privs verified |
+| `scripts/k8s-rollout-check.sh` | web rollout v2 succeeded; rollback succeeded; APP_RELEASE cleared; Nginx `/login` 200 after rollback; revision history updated |
+| `terraform -chdir=infra/terraform/kind validate/fmt/plan/apply` | Valid; plan 3 add; apply created local namespace/ConfigMap/ResourceQuota; outputs local-only; subsequent plan exit 0 no diff |
+| Backend/frontend/E2E regression | 156 backend tests, 16 frontend tests, 3 E2E passed earlier in this branch (Phase 5); no code changes in Phase 6 except docs/scripts/infra |
+
+No cloud infrastructure, public exposure, registry push or paid resource was created. Local kind cluster
+and Terraform study namespace remain running locally for inspection.

@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: reviewlens-config
+  namespace: reviewlens
+data:
+  APP_ENV: local
+  DEMO_MODE: "true"
+  REDIS_URL: redis://redis:6379/0
+  ALLOWED_ORIGINS: '["http://localhost:18080","http://127.0.0.1:18080"]'
+  COOKIE_SECURE: "false"
+  PUBLISHING_ENABLED: "false"
+  GITHUB_ENABLED: "false"
+  LLM_PROVIDER: fake
+  LLM_PROMPT_VERSION: v1
+  SCANNER_SERVICE_URL: http://scanner:9000
+  SCANNER_TIMEOUT_SECONDS: "60"
+  SCANNER_CONCURRENCY: "4"
+  ARTIFACT_DIR: /tmp/reviewlens-artifacts
+  LOG_LEVEL: INFO
+  PYTHONDONTWRITEBYTECODE: "1"
+  DEMO_ADMIN_EMAIL: demo@reviewlens.local
+  AIOPS_WORKSPACE_SLUG: demo
+  AIOPS_AI_ENABLED: "true"
+  APP_RELEASE: v1

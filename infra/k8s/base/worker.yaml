@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: reviewlens
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: wait-for-schema
+          image: reviewlens-api:phase6
+          imagePullPolicy: IfNotPresent
+          command:
+            - /app/.venv/bin/python
+            - -c
+            - |
+              import os, time
+              import psycopg
+              url = os.environ["DATABASE_URL"].replace("postgresql+psycopg://", "postgresql://", 1)
+              deadline = time.time() + 180
+              while time.time() < deadline:
+                  try:
+                      with psycopg.connect(url, connect_timeout=2) as conn:
+                          conn.execute("SELECT 1 FROM alembic_version LIMIT 1")
+                      raise SystemExit(0)
+                  except SystemExit:
+                      raise
+                  except Exception:
+                      time.sleep(2)
+              raise SystemExit("schema_not_ready")
+          envFrom:
+            - secretRef:
+                name: reviewlens-secrets
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      containers:
+        - name: worker
+          image: reviewlens-worker:phase6
+          imagePullPolicy: IfNotPresent
+          command: ["/app/.venv/bin/python", "-m", "reviewlens.cli", "worker", "--queue", "all"]
+          ports:
+            - containerPort: 9100
+          envFrom:
+            - configMapRef:
+                name: reviewlens-config
+            - secretRef:
+                name: reviewlens-secrets
+          env:
+            - name: WORKER_METRICS_PORT
+              value: "9100"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1.5", memory: 1Gi}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 1Gi}

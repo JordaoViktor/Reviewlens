@@ -10,7 +10,8 @@ Updated 2026-12-22.
 - Phase 3: **Code/config/tests/fake-eval complete; real local-Ollama model comparison pending server/model**.
 - Phase 4: **Code/config/tests/local MLflow + advisory inference complete; production labels/larger dataset pending**.
 - Phase 5: **Code/config/tests/replay evaluation complete; live Alertmanager→webhook Compose ingestion not run after environment issue**.
-- Phases 6–7: Not started.
+- Phase 6: **Complete locally (kind, kustomize, Nginx, Terraform study target, rollout/rollback verified)**.
+- Phase 7: Not started.
 
 ## Concluído (completed)
 
@@ -87,6 +88,21 @@ Updated 2026-12-22.
 - Verification: 156 backend tests, 16 frontend tests, 3 E2E, migration cycle through new head,
   Compose config valid.
 
+## Concluído (Phase 6)
+
+- Installed local tooling (kind 0.33.0, helm 4.3.3, terraform 1.17.3); created local kind cluster
+  (v1.37.0) and loaded Phase 6 images.
+- Added kustomize manifests under `infra/k8s/base` (workloads, probes, resources, non-root/read-only,
+  local demo secrets, network policies, migrate/seed Jobs with wait-for-schema) and Nginx
+  reverse proxy on NodePort 18080.
+- Full end-to-end review completed through Nginx → API → worker → scanner in Kubernetes; scanner
+  egress and API access blocked by NetworkPolicy; rollout v2 + rollback verified by
+  `scripts/k8s-rollout-check.sh`.
+- Added local-only Terraform study target under `infra/terraform/kind`; `init`/`validate`/`fmt -check`/
+  `plan`/`apply` verified (3 local resources, no cloud provider, follow-up plan no diff).
+- New Make targets (`k8s-cluster`, `k8s-images`, `k8s-deploy`, `k8s-down`, `tf-validate`) and docs
+  `docs/engineering-lab/KUBERNETES.md`.
+
 ## Em andamento / next concrete step
 
 - Owner action required for live Phase 1: register GitHub App (metadata/contents/pull-requests read),
@@ -109,6 +125,8 @@ Updated 2026-12-22.
 - Live Alertmanager→webhook Compose ingestion and live optional PulseAPI/Elasticsearch/Jaeger AIOps
   telemetry: config/adapter tests pass; full Compose rebuild/runtime not re-run after the local
   Docker disk/build incident.
+- Phase 7 portfolio evidence: remaining quickstarts/screenshots/evidence matrix and any owner-approved
+  publication work.
 - Semgrep binary absent locally (adapter reports unavailable; Go coverage intentionally partial).
 - Live publication: intentionally disabled; requires separate Phase 7 owner authorization.
 
