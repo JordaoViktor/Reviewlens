@@ -28,6 +28,12 @@ dependencies = [
   "uvicorn[standard]>=0.34,<1",
 ]
 
+[project.optional-dependencies]
+mlops = [
+  "mlflow>=2.19,<4",
+  "scikit-learn>=1.6,<2",
+]
+
 [dependency-groups]
 dev = [
   "bandit>=1.8,<2",
@@ -70,7 +76,7 @@ plugins = ["pydantic.mypy"]
 warn_unreachable = true
 
 [[tool.mypy.overrides]]
-module = ["celery.*", "mcp.*", "tree_sitter_language_pack.*", "tree_sitter.*"]
+module = ["celery.*", "mcp.*", "mlflow.*", "sklearn.*", "tree_sitter_language_pack.*", "tree_sitter.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

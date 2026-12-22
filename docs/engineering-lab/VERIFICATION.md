@@ -187,3 +187,31 @@ Limitations / pending:
 - Real local Ollama prompt comparison requires starting Ollama and pulling a model; not run to avoid
   unrequested downloads. Fake provider does not read prompts, so v1/v2 fake metrics are identical.
 - Go Semgrep fixtures intentionally report `scanner_unavailable` when Semgrep is absent; never a false pass.
+
+## Phase 4 verification
+
+Commands run after Phase 4 implementation on 2026-12-22:
+
+| Command | Result |
+|---|---|
+| `uv sync --all-groups --extra mlops` | Resolved 174 packages; scikit-learn 1.10.0 + mlflow 3.19.0 installed locally |
+| `make ml-dataset` / CLI `dataset --dataset v2` | 19 rows, 12 dev / 7 held-out, 7 positives / 12 negatives, digest `6334de1beb9f30c5…`; committed `mlops/datasets/needs-review-v1.json` |
+| `mlops.cli train --seed 42` | Candidate `needs-review-logreg-6334de1b-s42`; local MLflow run logged (sqlite store); dummy F1 0.0 vs logistic F1 0.6667, ROC-AUC 0.9167; invariants passed |
+| Registry promote/promote/rollback with seed-7 candidate | active/previous updated correctly; active model file written; rollback restored seed-42 model |
+| `mlops.cli drift` | Mean-shift drift detected on shifted features (3+ drifted); same rows not drifted; advisory only |
+| `pytest tests/unit/test_mlops.py tests/integration/test_mlops_api.py` | Passed: feature/label leakage, committed digest, reproducible coefficients/metrics, MLflow run+artifact, manual promotion/rollback, advisory inference fallback, drift, worker coverage with unavailable/available model |
+| `ruff` / `mypy` | Passed (86 source files) |
+
+Implementation evidence:
+- New `reviewlens.mlops` package: deterministic features, versioned dataset builder, local MLflow
+  tracking, registry with explicit promotion/rollback, stdlib-only advisory inference, mean-shift drift.
+- DB/config: ML advisory settings (`ML_ADVISORY_ENABLED`, `ML_MODEL_PATH`, `ML_REGISTRY_PATH`,
+  `MLFLOW_TRACKING_URI`); review coverage stores `ml_advisory`; Prometheus ML counters/histogram and
+  Grafana panel 19.
+- No automatic promotion/retraining/rollback; no paid tracking or model APIs; no source/prompt content
+  used as features or logged by the MLOps path.
+
+Pending/blocked:
+- Real per-repository production labels and a larger, less synthetic dataset (owner data needed).
+- Local MLflow UI inspection is possible with `mlflow ui --backend-store-uri sqlite:///...`; not started
+  here to avoid extra long-running services.

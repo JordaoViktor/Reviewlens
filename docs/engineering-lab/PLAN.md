@@ -24,7 +24,7 @@ replacing existing components or creating competing services.
 | 1 | Real GitHub read-only integration | Two real read-only PR reviews with anchors, no duplicate runs/writes, offline demo regression | Mock/contract work complete; live verification blocked on owner GitHub App setup |
 | 2 | DevOps and observability | Real Compose run, metrics/traces/logs, alert, CI | Not started |
 | 3 | LLMOps | Versioned prompts/models, local traces, reproducible evaluations | Code/config/tests complete; local Ollama real-model comparison pending server/model; fake provider validated |
-| 4 | MLOps | End-to-end dataset/train/eval/track/advisory inference/monitor/rollback | Not started |
+| 4 | MLOps | End-to-end dataset/train/eval/track/advisory inference/monitor/rollback | Code/tests/local MLflow complete; advisory inference verified; production labels pending |
 | 5 | AIOps | Three controlled local incidents with evidence-based diagnoses | Not started |
 | 6 | Kubernetes/Nginx/Terraform | Local cluster rollout/rollback, Terraform validate without cloud spend | Not started |
 | 7 | Portfolio evidence | Reproducible quickstarts, screenshots, evidence matrix | Not started |

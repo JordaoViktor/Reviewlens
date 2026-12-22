@@ -37,6 +37,8 @@ from reviewlens.infrastructure.github import (
 from reviewlens.infrastructure.telemetry import (
     FINDINGS_CREATED,
     GATE_OUTCOMES,
+    ML_ADVISORY_PREDICTIONS,
+    ML_ADVISORY_SCORE,
     REVIEW_OUTCOMES,
     SCANNER_DURATION,
     SCANNER_RUNS,
@@ -643,6 +645,45 @@ async def process_review_job(
         for finding in merged:
             by_severity[finding.severity] = by_severity.get(finding.severity, 0) + 1
         ai_coverage = (ai_result.coverage if ai_result else {"status": "disabled"})
+        try:
+            from reviewlens.mlops.features import extract_features
+            from reviewlens.mlops.inference import predict_needs_extra_review
+
+            if settings.ml_advisory_enabled:
+                ml_features = extract_features(
+                    diffs=diffs,
+                    findings=static_findings,
+                    scanner_statuses={o.adapter: o.status for o in scan_result.outcomes},
+                )
+                ml_advisory = predict_needs_extra_review(
+                    ml_features, model_path=settings.ml_model_path
+                )
+            else:
+                ml_advisory = {
+                    "status": "disabled",
+                    "advisory": True,
+                    "label_name": "unknown",
+                    "score": None,
+                    "label": None,
+                }
+        except Exception as exc:
+            ml_advisory = {
+                "status": "unavailable",
+                "reason": f"advisory_error:{type(exc).__name__}",
+                "advisory": True,
+                "label_name": "unknown",
+                "score": None,
+                "label": None,
+            }
+        ML_ADVISORY_PREDICTIONS.labels(
+            str(ml_advisory.get("status", "unknown"))[:30],
+            str(ml_advisory.get("label_name", "unknown"))[:40],
+        ).inc()
+        ml_score = ml_advisory.get("score")
+        if isinstance(ml_score, (int, float)):
+            ML_ADVISORY_SCORE.labels(
+                str(ml_advisory.get("model_version", "none"))[:80]
+            ).observe(float(ml_score))
         final_coverage = {
             **(run.coverage or {}),
             "partial": snapshot.partial,
@@ -657,6 +698,7 @@ async def process_review_job(
                 1 for f in merged if f.anchorable and not f.is_contextual
             ),
             "ai": ai_coverage,
+            "ml_advisory": ml_advisory,
             "analyzer_config_version": ANALYZER_CONFIG_VERSION,
         }
         scanner_dicts = [

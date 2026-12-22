@@ -25,6 +25,7 @@ evals/results/*.json
 !evals/results/.gitkeep
 scanner-scratch/
 model-artifacts/
+mlruns/
 db-dumps/
 *.pem
 apps/web/public/monaco/

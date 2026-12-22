@@ -8,7 +8,8 @@ Updated 2026-12-22.
 - Phase 1: **Mock/contract implementation complete; live verification blocked on owner GitHub App setup**.
 - Phase 2: **Code/config/local + Docker Compose runtime validation complete; only remote GitHub Actions run remains unverified**.
 - Phase 3: **Code/config/tests/fake-eval complete; real local-Ollama model comparison pending server/model**.
-- Phases 4–7: Not started.
+- Phase 4: **Code/config/tests/local MLflow + advisory inference complete; production labels/larger dataset pending**.
+- Phases 5–7: Not started.
 
 ## Concluído (completed)
 
@@ -59,6 +60,18 @@ Updated 2026-12-22.
   v1/v2 prompt runs invariants passed, unavailable Ollama skipped gracefully; Compose rebuild validated
   the eval API/UI path and review provenance fields after fixing container evals-root resolution.
 
+## Concluído (Phase 4)
+
+- `reviewlens.mlops`: deterministic features, versioned dataset (`needs-review-v1`, 19 rows), grouped
+  leak-free split, LogisticRegression vs DummyClassifier, local MLflow sqlite tracking and registry.
+- Manual promotion/rollback CLI/Make only; candidates registered after invariants; no auto actions.
+- Worker advisory inference (stdlib-only) in review coverage with unavailable/disabled fallback;
+  Prometheus counters/histogram and Grafana panel 19; no gate impact.
+- Explainable mean-shift drift report and documented rollback criteria.
+- Verification: dataset digest `6334de1beb9f30c5…`; dummy F1 0.0 vs logistic F1 0.6667 (ROC-AUC
+  0.9167) on 7 held-out cases; MLflow run logged locally; promotion/rollback/drift exercised;
+  MLOps unit/integration tests passed.
+
 ## Em andamento / next concrete step
 
 - Owner action required for live Phase 1: register GitHub App (metadata/contents/pull-requests read),
@@ -77,6 +90,7 @@ Updated 2026-12-22.
 - Remote GitHub Actions execution for new CI steps: workflow validated locally only (no push authorized).
 - Real local Ollama v1-vs-v2 model comparison: Ollama server not running (binary present); requires
   owner to start Ollama and pull a model. Fake provider comparison and graceful skip are verified.
+- Real per-repository production labels/larger dataset for MLOps quality claims: pending owner data.
 - Semgrep binary absent locally (adapter reports unavailable; Go coverage intentionally partial).
 - Live publication: intentionally disabled; requires separate Phase 7 owner authorization.
 

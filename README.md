@@ -134,6 +134,16 @@ prompt version/hash, input/output token estimates, schema failures and validatio
 remain advisory only and never replace human triage. Owners can run the synthetic suite from the
 Evaluations UI/API, inspect per-case outputs and compare runs; see `docs/engineering-lab/LLMOPS.md`.
 
+## Advisory MLOps (local only)
+
+`needs_extra_review` is an advisory pre-review hint trained from deterministic features (diff size,
+languages, tests/config, static finding counts, scanner coverage). Install the optional local extra and
+run the pipeline: `uv sync --all-groups --extra mlops`, then `make ml-dataset`, `make ml-train`,
+`make ml-status`, `make ml-promote ML_MODEL_VERSION=...`, `make ml-rollback`, `make ml-drift`. Training
+exports a local MLflow run and a local registry; promotion/rollback are explicit and the model never
+affects the deterministic gate or human triage. Compose ships without a model (advisory status
+`unavailable` until you mount a promoted model). See `docs/engineering-lab/MLOPS.md`.
+
 ## Optional local Ollama
 
 ```bash

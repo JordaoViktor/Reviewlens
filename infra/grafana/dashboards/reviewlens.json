@@ -350,6 +350,27 @@
           "legendFormat": "validation {{agent}}"
         }
       ]
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "ML advisory triage outcomes",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 72
+      },
+      "targets": [
+        {
+          "expr": "sum by (status, label) (increase(reviewlens_ml_advisory_predictions_total[15m]))",
+          "legendFormat": "{{status}}/{{label}}"
+        },
+        {
+          "expr": "histogram_quantile(0.50, sum by (le, model_version) (rate(reviewlens_ml_advisory_score_bucket[15m])))",
+          "legendFormat": "p50 {{model_version}}"
+        }
+      ]
     }
   ]
 }

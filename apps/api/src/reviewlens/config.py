@@ -49,6 +49,10 @@ class Settings(BaseSettings):
     llm_prompt_version: Literal["v1", "v2"] = "v1"
     llm_prompt_canary_version: Literal["", "v1", "v2"] = ""
     llm_prompt_canary_percent: int = Field(default=0, ge=0, le=100)
+    ml_advisory_enabled: bool = True
+    ml_model_path: str = "model-artifacts/active.json"
+    ml_registry_path: str = "model-artifacts/registry.json"
+    mlflow_tracking_uri: str = ""
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen3:4b"
     ollama_timeout_seconds: int = 60

@@ -9,7 +9,7 @@ COMPOSE := docker compose
 E2E_API_PORT ?= 8010
 
 .PHONY: help bootstrap up up-observability up-logs down clean-demo migrate seed demo-review worker dispatcher reconcile \
-	lint typecheck test test-unit test-integration test-security test-all test-e2e eval-fake eval-v2 eval-prompts eval-local eval-report mcp \
+	lint typecheck test test-unit test-integration test-security test-all test-e2e eval-fake eval-v2 eval-prompts eval-local eval-report ml-dataset ml-train ml-status ml-promote ml-rollback ml-drift mcp \
 	contracts check-contracts logs psql fmt
 
 help: ## Show available targets
@@ -103,6 +103,24 @@ eval-local: ## Optional local Ollama evaluation (skips AI comparison if unavaila
 
 eval-report: ## Print the latest evaluation report summary
 	$(API_DIR)/$(VENV)/python evals/runner/report.py
+
+ml-dataset: ## Build the versioned deterministic MLOps feature dataset (requires mlops extra)
+	cd $(API_DIR) && $(VENV)/python -m reviewlens.mlops.cli dataset --dataset v2 --output ../../mlops/datasets/needs-review-v1.json
+
+ml-train: ## Train advisory logistic baseline vs dummy with local MLflow tracking
+	cd $(API_DIR) && $(VENV)/python -m reviewlens.mlops.cli train --dataset ../../mlops/datasets/needs-review-v1.json --seed 42
+
+ml-status: ## Show local model registry state
+	cd $(API_DIR) && $(VENV)/python -m reviewlens.mlops.cli status
+
+ml-promote: ## Manually promote a registered model (ML_MODEL_VERSION=...)
+	cd $(API_DIR) && $(VENV)/python -m reviewlens.mlops.cli promote --model-version "$${ML_MODEL_VERSION:?set ML_MODEL_VERSION}"
+
+ml-rollback: ## Manually rollback to the previous promoted model
+	cd $(API_DIR) && $(VENV)/python -m reviewlens.mlops.cli rollback
+
+ml-drift: ## Explainable mean-shift drift report vs the active model
+	cd $(API_DIR) && $(VENV)/python -m reviewlens.mlops.cli drift --dataset ../../mlops/datasets/needs-review-v1.json
 
 mcp: ## Run the read-only MCP stdio server (requires MCP_READ_TOKEN)
 	cd $(API_DIR) && $(VENV)/python -m reviewlens.mcp.server

@@ -102,6 +102,17 @@ LLM_SCHEMA_FAILURES = Counter(
     "LLM provider responses failing schema validation",
     ["provider", "agent"],
 )
+ML_ADVISORY_PREDICTIONS = Counter(
+    "reviewlens_ml_advisory_predictions_total",
+    "Advisory ML triage outcomes by status/label",
+    ["status", "label"],
+)
+ML_ADVISORY_SCORE = Histogram(
+    "reviewlens_ml_advisory_score",
+    "Advisory ML triage score distribution",
+    ["model_version"],
+    buckets=(0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95),
+)
 AI_VALIDATION_ERRORS = Counter(
     "reviewlens_ai_validation_errors_total",
     "AI candidates rejected by deterministic validation",

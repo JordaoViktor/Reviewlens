@@ -54,9 +54,14 @@ Dependencies: Phase 1 provenance patterns; optional local Ollama for real runs.
 
 ## Phase 4 — MLOps
 
-- Define `needs_extra_review` label rubric and collection; deterministic pre-review features; leakage-safe
-  splits; scikit-learn logistic baseline vs DummyClassifier; MLflow local tracking; CLI/Make targets;
-  advisory worker inference with unavailable fallback; drift/monitoring and manual promotion/rollback.
+- [x] `needs_extra_review` label rubric, deterministic pre-review features and versioned dataset (`needs-review-v1`).
+- [x] Leakage-safe grouped splits (dev train / held-out test) with group-overlap assertion.
+- [x] Logistic regression vs DummyClassifier baseline with scikit-learn, reproducible seed, metrics and invariants.
+- [x] Local MLflow tracking (sqlite store, params/metrics/artifacts; no cloud/paid) and local registry.
+- [x] Explicit CLI/Make promotion and rollback only; no automatic promotion or retraining.
+- [x] Stdlib-only bounded advisory worker inference with unavailable/disabled fallback; coverage + Prometheus/Grafana.
+- [x] Explainable mean-shift drift report and documented rollback criteria.
+- [ ] Real production labels and a larger dataset for a non-synthetic quality claim (owner data needed).
 
 Dependencies: existing review/DB/job boundaries; human labels for any real promotion.
 

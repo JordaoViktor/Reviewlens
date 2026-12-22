@@ -47,7 +47,7 @@ jobs:
           python-version: "3.12"
       - name: Sync backend dependencies
         working-directory: apps/api
-        run: uv sync --all-groups
+        run: uv sync --all-groups --extra mlops
       - name: Ruff
         working-directory: apps/api
         run: uv run ruff check src tests
@@ -134,7 +134,7 @@ jobs:
           node-version: "24"
       - name: Install backend
         working-directory: apps/api
-        run: uv sync --all-groups
+        run: uv sync --all-groups --extra mlops
       - name: Install frontend
         working-directory: apps/web
         run: pnpm install --frozen-lockfile
@@ -176,7 +176,7 @@ jobs:
           node-version: "24"
       - name: Install backend
         working-directory: apps/api
-        run: uv sync --all-groups
+        run: uv sync --all-groups --extra mlops
       - name: Install frontend
         working-directory: apps/web
         run: pnpm install --frozen-lockfile
