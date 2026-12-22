@@ -9,6 +9,8 @@ import {
   FindingListSchema,
   FindingSchema,
   GitHubStatusSchema,
+  IncidentDetailSchema,
+  IncidentListSchema,
   MeSchema,
   PolicySchema,
   PublicationListSchema,
@@ -24,6 +26,8 @@ import {
   type Evaluation,
   type Finding,
   type GitHubStatus,
+  type IncidentDetail,
+  type IncidentSummary,
   type Me,
   type Policy,
   type Publication,
@@ -313,6 +317,31 @@ export const api = {
     request<{ repository_id: string; pull_requests_seen: number; updated: number; skipped: number; message: string }>(
       "POST",
       `/api/v1/repositories/${repositoryId}/sync`,
+    ),
+  getIncidents: () =>
+    request<{ items: IncidentSummary[] }>("GET", "/api/v1/aiops/incidents", {
+      schema: IncidentListSchema,
+      retryAuth: true,
+    }),
+  getIncident: (incidentId: string) =>
+    request<IncidentDetail>("GET", `/api/v1/aiops/incidents/${incidentId}`, {
+      schema: IncidentDetailSchema,
+      retryAuth: true,
+    }),
+  analyzeIncident: (incidentId: string, body: { window_minutes?: number; use_ai?: boolean } = {}) =>
+    request<IncidentDetail>("POST", `/api/v1/aiops/incidents/${incidentId}/analyze`, {
+      body: { window_minutes: body.window_minutes ?? 30, use_ai: body.use_ai ?? true },
+      schema: IncidentDetailSchema,
+    }),
+  decideHypothesis: (
+    incidentId: string,
+    hypothesisId: string,
+    body: { decision: "approve" | "dismiss"; reason?: string },
+  ) =>
+    request<IncidentDetail>(
+      "POST",
+      `/api/v1/aiops/incidents/${incidentId}/hypotheses/${hypothesisId}/decision`,
+      { body, schema: IncidentDetailSchema },
     ),
   getGitHubStatus: () =>
     request<GitHubStatus>("GET", "/api/v1/github/status", {

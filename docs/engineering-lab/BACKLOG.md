@@ -67,9 +67,14 @@ Dependencies: existing review/DB/job boundaries; human labels for any real promo
 
 ## Phase 5 — AIOps
 
-- Incident domain, bounded alert ingestion/dedupe, typed allowlisted telemetry queries, deterministic
-  anomaly baseline, schema-validated diagnostic graph, evidence IDs/timestamps, operator approval,
-  incident dashboard, controlled fault scenarios, GoBench GET load, optional PulseAPI adapter.
+- [x] Additive incident domain/tables + migration; Alertmanager webhook ingestion with validation, redaction and dedupe.
+- [x] Conflicting alert updates audited; firing/resolved transitions; workspace scoping and token validation.
+- [x] Bounded read-only telemetry provider (Prometheus allowlist, queue aggregate, optional Elasticsearch/Jaeger/PulseAPI) with missing markers and strict windows.
+- [x] Minute-bucket deterministic anomaly baseline (never incidents) and LangGraph diagnostic graph with schema-validated evidence-linked hypotheses.
+- [x] Validator rejects unknown services/evidence/out-of-window/action claims; AI unavailable fallback to deterministic baseline.
+- [x] Operator approval/dismiss flow with audit trail; no auto-remediation; `/incidents` dashboard/API.
+- [x] Synthetic replay evaluation (baseline vs fake AI vs unsupported adversarial AI) with accuracy/evidence/FP/MTTA/MTTR proxies and invariants.
+- [ ] Live Alertmanager→webhook Compose ingestion and live optional PulseAPI telemetry run (config/mocks verified; not run live).
 
 Dependencies: Phase 2 real telemetry; PulseAPI local run for cross-project verification.
 

@@ -9,7 +9,8 @@ Updated 2026-12-22.
 - Phase 2: **Code/config/local + Docker Compose runtime validation complete; only remote GitHub Actions run remains unverified**.
 - Phase 3: **Code/config/tests/fake-eval complete; real local-Ollama model comparison pending server/model**.
 - Phase 4: **Code/config/tests/local MLflow + advisory inference complete; production labels/larger dataset pending**.
-- Phases 5–7: Not started.
+- Phase 5: **Code/config/tests/replay evaluation complete; live Alertmanager→webhook Compose ingestion not run after environment issue**.
+- Phases 6–7: Not started.
 
 ## Concluído (completed)
 
@@ -72,6 +73,20 @@ Updated 2026-12-22.
   0.9167) on 7 held-out cases; MLflow run logged locally; promotion/rollback/drift exercised;
   MLOps unit/integration tests passed.
 
+## Concluído (Phase 5)
+
+- New AIOps module: Alertmanager webhook ingestion/dedupe/conflict audit, incident/evidence/hypothesis
+  tables and migration `c4e8a1f2b7d9`.
+- Bounded read-only telemetry provider with allowlisted Prometheus queries, queue aggregate, optional
+  Elasticsearch/Jaeger/PulseAPI adapters and explicit missing markers.
+- Deterministic minute-bucket anomaly baseline (advisory), LangGraph diagnostic graph, strict
+  hypothesis validation, AI fallback, operator approve/dismiss/audit with no remediation.
+- `/incidents` dashboard/API; Alertmanager + Prometheus config; contracts regenerated.
+- Replay evaluation: 5 synthetic incidents; baseline/fake AI accuracy 1.0, evidence validity 1.0,
+  FP 0; adversarial interpreter rejected 5 times; invariants passed; MTTA/MTTR proxies documented.
+- Verification: 156 backend tests, 16 frontend tests, 3 E2E, migration cycle through new head,
+  Compose config valid.
+
 ## Em andamento / next concrete step
 
 - Owner action required for live Phase 1: register GitHub App (metadata/contents/pull-requests read),
@@ -91,6 +106,9 @@ Updated 2026-12-22.
 - Real local Ollama v1-vs-v2 model comparison: Ollama server not running (binary present); requires
   owner to start Ollama and pull a model. Fake provider comparison and graceful skip are verified.
 - Real per-repository production labels/larger dataset for MLOps quality claims: pending owner data.
+- Live Alertmanager→webhook Compose ingestion and live optional PulseAPI/Elasticsearch/Jaeger AIOps
+  telemetry: config/adapter tests pass; full Compose rebuild/runtime not re-run after the local
+  Docker disk/build incident.
 - Semgrep binary absent locally (adapter reports unavailable; Go coverage intentionally partial).
 - Live publication: intentionally disabled; requires separate Phase 7 owner authorization.
 

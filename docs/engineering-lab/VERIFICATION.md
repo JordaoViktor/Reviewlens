@@ -215,3 +215,33 @@ Pending/blocked:
 - Real per-repository production labels and a larger, less synthetic dataset (owner data needed).
 - Local MLflow UI inspection is possible with `mlflow ui --backend-store-uri sqlite:///...`; not started
   here to avoid extra long-running services.
+
+## Phase 5 verification
+
+Commands run after Phase 5 implementation on 2026-12-22:
+
+| Command | Result |
+|---|---|
+| `ruff` / `mypy` | Passed (95 source files) |
+| `pytest -o addopts=--strict-markers` | **156 passed** in 31.17s (8 new AIOps unit/integration tests) |
+| `pnpm lint` / `typecheck` / `test` / `build` | Clean; 16 tests; 8 routes including `/incidents` |
+| `make test-e2e` | 3 Playwright tests passed (13.6s) |
+| Migration cycle on disposable `reviewlens_phase5` DB | upgrade → downgrade → upgrade passed; head `c4e8a1f2b7d9` |
+| `make aiops-eval` | 5 replay incidents; baseline accuracy 1.0, evidence validity 1.0, FP 0; fake AI same; adversarial interpreter 5 rejections; invariants passed |
+| `docker compose --profile demo --profile observability --profile logs config --quiet` | Exit 0; Alertmanager service/config and Prometheus alerting added |
+
+Phase 5 implementation evidence:
+- AIOps domain/tables (`incidents`, `incident_alerts`, `incident_evidence`, `incident_hypotheses`),
+  migration `c4e8a1f2b7d9`.
+- Alertmanager webhook ingestion with validation, redaction, dedupe, conflict audit, firing/resolved
+  transitions, workspace token/workload bounds.
+- Bounded read-only telemetry provider (Prometheus allowlisted queries, queue DB aggregate, optional
+  Elasticsearch/Jaeger/PulseAPI adapters) with explicit missing-evidence markers and strict windows.
+- Minute-bucket anomaly baseline (never incidents), LangGraph diagnostic workflow with schema/evidence/
+  window/action validation, deterministic fallback and AI-unavailable handling.
+- Operator approve/dismiss flow with audit trail and `remediation_executed=false`; no auto-remediation.
+- `/incidents` dashboard + API, contracts regenerated; Alertmanager/Prometheus Compose config.
+- Replay evaluation comparing deterministic baseline, fake AI and unsupported adversarial AI.
+
+Not verified at runtime: live Alertmanager→webhook Compose ingestion and live PulseAPI/Elasticsearch/
+Jaeger telemetry collection (configs/adapter code tested with mocks/replay; no fabricated evidence).

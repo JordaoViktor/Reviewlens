@@ -555,6 +555,55 @@ class EvaluationRunRequest(StrictModel):
     max_cases: int | None = Field(default=None, ge=1, le=50)
 
 
+class AIOpsAlertIngestResponse(BaseModel):
+    status: str
+    alerts_processed: int
+    incidents_created: int
+    incidents_updated: int
+    conflicts: int
+    incident_ids: list[str]
+
+
+class AIOpsIncidentListResponse(BaseModel):
+    items: list[dict[str, Any]]
+
+
+class AIOpsIncidentDetail(BaseModel):
+    id: uuid.UUID
+    title: str
+    service: str
+    severity: str
+    status: str
+    dedupe_key: str
+    alert_count: int
+    first_seen_at: datetime
+    last_seen_at: datetime
+    resolved_at: datetime | None
+    labels: dict[str, Any]
+    annotations: dict[str, Any]
+    analysis_meta: dict[str, Any]
+    approval_state: str
+    alerts: list[dict[str, Any]]
+    evidence: list[dict[str, Any]]
+    hypotheses: list[dict[str, Any]]
+    limitations: list[str]
+    ai_status: str
+    ai_reason: str
+    telemetry_status: str
+    approval_required: bool
+    auto_remediation: bool
+
+
+class AIOpsAnalyzeRequest(StrictModel):
+    window_minutes: int = Field(default=30, ge=1, le=360)
+    use_ai: bool = True
+
+
+class AIOpsHypothesisDecisionRequest(StrictModel):
+    decision: Literal["approve", "dismiss"]
+    reason: str = Field(default="", max_length=500)
+
+
 class WebhookResponse(BaseModel):
     status: str
     detail: str

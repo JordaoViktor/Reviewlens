@@ -1,0 +1,12 @@
+route:
+  receiver: reviewlens-aiops
+  group_by: [alertname, service]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+
+receivers:
+  - name: reviewlens-aiops
+    webhook_configs:
+      - url: http://api:8000/webhooks/alertmanager
+        send_resolved: true

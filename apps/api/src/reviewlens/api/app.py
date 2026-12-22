@@ -15,6 +15,8 @@ from reviewlens.api.middleware import (
     CsrfMiddleware,
     RequestContextMiddleware,
 )
+from reviewlens.api.routes_aiops import router as aiops_router
+from reviewlens.api.routes_aiops import webhook_router as aiops_webhook_router
 from reviewlens.api.routes_auth import router as auth_router
 from reviewlens.api.routes_evaluations import router as evaluations_router
 from reviewlens.api.routes_github import router as github_router
@@ -108,6 +110,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         expose_headers=["X-Request-ID"],
     )
 
+    app.include_router(aiops_router)
+    app.include_router(aiops_webhook_router)
     app.include_router(auth_router)
     app.include_router(evaluations_router)
     app.include_router(github_router)

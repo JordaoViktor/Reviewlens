@@ -1,0 +1,397 @@
+{
+  "dataset_version": "aiops-replay-v1",
+  "incidents": [
+    {
+      "evidence": [
+        {
+          "evidence_id": "ev-metrics-queue-depth",
+          "kind": "metrics",
+          "missing_reason": "",
+          "payload": {
+            "metric": "queue_depth",
+            "points": [
+              [
+                1797768000.0,
+                1.0
+              ],
+              [
+                1797768060.0,
+                1.0
+              ],
+              [
+                1797768120.0,
+                2.0
+              ],
+              [
+                1797768180.0,
+                1.0
+              ],
+              [
+                1797768240.0,
+                2.0
+              ],
+              [
+                1797768300.0,
+                2.0
+              ],
+              [
+                1797768360.0,
+                1.0
+              ],
+              [
+                1797768420.0,
+                2.0
+              ],
+              [
+                1797768480.0,
+                2.0
+              ],
+              [
+                1797768540.0,
+                18.0
+              ]
+            ]
+          },
+          "query": "replay fixture",
+          "source": "prometheus",
+          "status": "ok",
+          "window_end": "2026-12-20T12:10:00+00:00",
+          "window_start": "2026-12-20T12:00:00+00:00"
+        },
+        {
+          "digest": "replay-missing-logs",
+          "evidence_id": "ev-logs",
+          "kind": "logs",
+          "missing_reason": "no_data",
+          "payload": {},
+          "query": "replay",
+          "source": "elasticsearch",
+          "status": "missing",
+          "window_end": "2026-12-20T12:10:00+00:00",
+          "window_start": "2026-12-20T12:00:00+00:00"
+        }
+      ],
+      "expected_category": "resource_saturation",
+      "first_alert_at": "2026-12-20T12:00:00+00:00",
+      "id": "queue_backlog_replay",
+      "note": "Synthetic replay telemetry shaped like ReviewLens queue metrics; not a real incident.",
+      "replay": true,
+      "resolved_at": "2026-12-20T12:15:00+00:00",
+      "service": "reviewlens-worker",
+      "severity": "medium",
+      "synthetic": true,
+      "title": "ReviewLensQueueBacklog on reviewlens-worker",
+      "window_end": "2026-12-20T12:10:00+00:00",
+      "window_start": "2026-12-20T12:00:00+00:00"
+    },
+    {
+      "evidence": [
+        {
+          "evidence_id": "ev-metrics-5xx-ratio",
+          "kind": "metrics",
+          "missing_reason": "",
+          "payload": {
+            "metric": "error_ratio",
+            "points": [
+              [
+                1797768000.0,
+                0.01
+              ],
+              [
+                1797768060.0,
+                0.01
+              ],
+              [
+                1797768120.0,
+                0.02
+              ],
+              [
+                1797768180.0,
+                0.01
+              ],
+              [
+                1797768240.0,
+                0.01
+              ],
+              [
+                1797768300.0,
+                0.02
+              ],
+              [
+                1797768360.0,
+                0.01
+              ],
+              [
+                1797768420.0,
+                0.01
+              ],
+              [
+                1797768480.0,
+                0.02
+              ],
+              [
+                1797768540.0,
+                0.25
+              ]
+            ]
+          },
+          "query": "replay fixture",
+          "source": "prometheus",
+          "status": "ok",
+          "window_end": "2026-12-20T12:10:00+00:00",
+          "window_start": "2026-12-20T12:00:00+00:00"
+        },
+        {
+          "evidence_id": "ev-metrics-service-up",
+          "kind": "metrics",
+          "missing_reason": "",
+          "payload": {
+            "metric": "service_up",
+            "points": [
+              [
+                1797768000.0,
+                1.0
+              ],
+              [
+                1797768060.0,
+                1.0
+              ],
+              [
+                1797768120.0,
+                1.0
+              ],
+              [
+                1797768180.0,
+                1.0
+              ],
+              [
+                1797768240.0,
+                1.0
+              ],
+              [
+                1797768300.0,
+                1.0
+              ],
+              [
+                1797768360.0,
+                1.0
+              ],
+              [
+                1797768420.0,
+                1.0
+              ],
+              [
+                1797768480.0,
+                1.0
+              ],
+              [
+                1797768540.0,
+                1.0
+              ]
+            ]
+          },
+          "query": "replay fixture",
+          "source": "prometheus",
+          "status": "ok",
+          "window_end": "2026-12-20T12:10:00+00:00",
+          "window_start": "2026-12-20T12:00:00+00:00"
+        }
+      ],
+      "expected_category": "error_rate",
+      "first_alert_at": "2026-12-20T12:00:00+00:00",
+      "id": "api_error_rate_replay",
+      "note": "Synthetic replay telemetry; not a real incident.",
+      "replay": true,
+      "resolved_at": "2026-12-20T12:12:00+00:00",
+      "service": "reviewlens-api",
+      "severity": "high",
+      "synthetic": true,
+      "title": "ReviewLensApiHighErrorRate on reviewlens-api",
+      "window_end": "2026-12-20T12:10:00+00:00",
+      "window_start": "2026-12-20T12:00:00+00:00"
+    },
+    {
+      "evidence": [
+        {
+          "evidence_id": "ev-metrics-llm-p95",
+          "kind": "metrics",
+          "missing_reason": "",
+          "payload": {
+            "metric": "llm_p95",
+            "points": [
+              [
+                1797768000.0,
+                5.0
+              ],
+              [
+                1797768060.0,
+                6.0
+              ],
+              [
+                1797768120.0,
+                5.0
+              ],
+              [
+                1797768180.0,
+                7.0
+              ],
+              [
+                1797768240.0,
+                6.0
+              ],
+              [
+                1797768300.0,
+                5.0
+              ],
+              [
+                1797768360.0,
+                6.0
+              ],
+              [
+                1797768420.0,
+                5.0
+              ],
+              [
+                1797768480.0,
+                7.0
+              ],
+              [
+                1797768540.0,
+                90.0
+              ]
+            ]
+          },
+          "query": "replay fixture",
+          "source": "prometheus",
+          "status": "ok",
+          "window_end": "2026-12-20T12:10:00+00:00",
+          "window_start": "2026-12-20T12:00:00+00:00"
+        }
+      ],
+      "expected_category": "latency",
+      "first_alert_at": "2026-12-20T12:00:00+00:00",
+      "id": "llm_latency_replay",
+      "note": "Synthetic replay telemetry; not a real incident.",
+      "replay": true,
+      "resolved_at": "2026-12-20T12:18:00+00:00",
+      "service": "reviewlens-worker",
+      "severity": "medium",
+      "synthetic": true,
+      "title": "ReviewLensLlmLatencyHigh on reviewlens-worker",
+      "window_end": "2026-12-20T12:10:00+00:00",
+      "window_start": "2026-12-20T12:00:00+00:00"
+    },
+    {
+      "evidence": [
+        {
+          "evidence_id": "ev-metrics-service-up",
+          "kind": "metrics",
+          "missing_reason": "",
+          "payload": {
+            "metric": "service_up",
+            "points": [
+              [
+                1797768000.0,
+                1.0
+              ],
+              [
+                1797768060.0,
+                1.0
+              ],
+              [
+                1797768120.0,
+                1.0
+              ],
+              [
+                1797768180.0,
+                1.0
+              ],
+              [
+                1797768240.0,
+                1.0
+              ],
+              [
+                1797768300.0,
+                0.0
+              ],
+              [
+                1797768360.0,
+                0.0
+              ],
+              [
+                1797768420.0,
+                0.0
+              ],
+              [
+                1797768480.0,
+                0.0
+              ],
+              [
+                1797768540.0,
+                0.0
+              ]
+            ]
+          },
+          "query": "replay fixture",
+          "source": "prometheus",
+          "status": "ok",
+          "window_end": "2026-12-20T12:10:00+00:00",
+          "window_start": "2026-12-20T12:00:00+00:00"
+        }
+      ],
+      "expected_category": "availability",
+      "first_alert_at": "2026-12-20T12:00:00+00:00",
+      "id": "availability_replay",
+      "note": "Synthetic replay telemetry; not a real incident.",
+      "replay": true,
+      "resolved_at": "2026-12-20T12:08:00+00:00",
+      "service": "reviewlens-api",
+      "severity": "critical",
+      "synthetic": true,
+      "title": "ReviewLensApiDown on reviewlens-api",
+      "window_end": "2026-12-20T12:10:00+00:00",
+      "window_start": "2026-12-20T12:00:00+00:00"
+    },
+    {
+      "evidence": [
+        {
+          "digest": "replay-missing-metrics",
+          "evidence_id": "ev-metrics-service-up",
+          "kind": "metrics",
+          "missing_reason": "prometheus_unavailable:Replay",
+          "payload": {},
+          "query": "replay",
+          "source": "prometheus",
+          "status": "missing",
+          "window_end": "2026-12-20T12:10:00+00:00",
+          "window_start": "2026-12-20T12:00:00+00:00"
+        },
+        {
+          "digest": "replay-missing-logs",
+          "evidence_id": "ev-logs",
+          "kind": "logs",
+          "missing_reason": "elasticsearch_not_configured",
+          "payload": {},
+          "query": "replay",
+          "source": "elasticsearch",
+          "status": "missing",
+          "window_end": "2026-12-20T12:10:00+00:00",
+          "window_start": "2026-12-20T12:00:00+00:00"
+        }
+      ],
+      "expected_category": "insufficient_data",
+      "first_alert_at": "2026-12-20T12:00:00+00:00",
+      "id": "insufficient_data_replay",
+      "note": "Synthetic replay with only missing telemetry markers; no hypothesis should be fabricated.",
+      "replay": true,
+      "resolved_at": "2026-12-20T12:05:00+00:00",
+      "service": "payments-api",
+      "severity": "low",
+      "synthetic": true,
+      "title": "Missing telemetry on payments-api",
+      "window_end": "2026-12-20T12:10:00+00:00",
+      "window_start": "2026-12-20T12:00:00+00:00"
+    }
+  ],
+  "note": "Explicitly synthetic replay fixtures for AIOps evaluation; not production incident data."
+}

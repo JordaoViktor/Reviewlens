@@ -144,6 +144,15 @@ exports a local MLflow run and a local registry; promotion/rollback are explicit
 affects the deterministic gate or human triage. Compose ships without a model (advisory status
 `unavailable` until you mount a promoted model). See `docs/engineering-lab/MLOPS.md`.
 
+## Local AIOps (advisory incident copilot)
+
+Alertmanager webhook ingestion is exposed at `POST /webhooks/alertmanager` (optional
+`AIOPS_WEBHOOK_TOKEN`), with incident dedupe, bounded read-only telemetry (Prometheus/queue, optional
+Elasticsearch/Jaeger/PulseAPI), deterministic anomaly baseline and an evidence-validated diagnostic
+graph. Operators approve/dismiss hypotheses in `/incidents`; no remediation is executed automatically
+and missing telemetry is shown as missing. Run `make aiops-eval` for the synthetic replay evaluation.
+See `docs/engineering-lab/AIOPS.md`.
+
 ## Optional local Ollama
 
 ```bash

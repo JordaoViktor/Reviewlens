@@ -33,6 +33,15 @@ x-api-env: &api-env
   ML_ADVISORY_ENABLED: ${ML_ADVISORY_ENABLED:-true}
   ML_MODEL_PATH: ${ML_MODEL_PATH:-/app/model-artifacts/active.json}
   ML_REGISTRY_PATH: ${ML_REGISTRY_PATH:-/app/model-artifacts/registry.json}
+  AIOPS_WEBHOOK_TOKEN: ${AIOPS_WEBHOOK_TOKEN:-}
+  AIOPS_WORKSPACE_SLUG: ${AIOPS_WORKSPACE_SLUG:-demo}
+  AIOPS_PROMETHEUS_URL: ${AIOPS_PROMETHEUS_URL:-}
+  AIOPS_ELASTICSEARCH_URL: ${AIOPS_ELASTICSEARCH_URL:-}
+  AIOPS_JAEGER_URL: ${AIOPS_JAEGER_URL:-}
+  AIOPS_PULSEAPI_BASE_URL: ${AIOPS_PULSEAPI_BASE_URL:-}
+  AIOPS_PULSEAPI_TOKEN: ${AIOPS_PULSEAPI_TOKEN:-}
+  AIOPS_WINDOW_MAX_MINUTES: ${AIOPS_WINDOW_MAX_MINUTES:-120}
+  AIOPS_AI_ENABLED: ${AIOPS_AI_ENABLED:-true}
   OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
   OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:4b}
   MCP_READ_TOKEN: ${MCP_READ_TOKEN:-}
@@ -316,6 +325,20 @@ services:
     networks: [backend]
     depends_on: [jaeger]
 
+  alertmanager:
+    profiles: [observability]
+    image: prom/alertmanager:v0.28.1
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--storage.path=/alertmanager"]
+    volumes:
+      - ./infra/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    ports:
+      - "127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093"
+    mem_limit: 256m
+    cpus: 0.5
+    logging: *default-logging
+    networks: [backend]
+
   jaeger:
     profiles: [observability]
     image: jaegertracing/all-in-one:1.65.0
@@ -382,6 +405,7 @@ volumes:
   postgres-data:
   reviewlens-logs:
   elasticsearch-data:
+  alertmanager-data:
 
 networks:
   backend:

@@ -483,6 +483,123 @@ class AuditEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class Incident(Base):
+    __tablename__ = "incidents"
+    __table_args__ = (
+        Index("ix_incidents_workspace_status", "workspace_id", "status"),
+        Index("ix_incidents_workspace_dedupe", "workspace_id", "dedupe_key"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    service: Mapped[str] = mapped_column(String(120), nullable=False)
+    severity: Mapped[str] = mapped_column(String(20), default="medium", nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="open", nullable=False)
+    dedupe_key: Mapped[str] = mapped_column(String(200), nullable=False)
+    alert_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    labels: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict, nullable=False)
+    annotations: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict, nullable=False)
+    analysis_meta: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class IncidentAlert(Base):
+    __tablename__ = "incident_alerts"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "source", "fingerprint", name="uq_incident_alerts_source_fp"),
+        Index("ix_incident_alerts_incident", "incident_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
+    incident_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("incidents.id", ondelete="CASCADE"), nullable=False
+    )
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    source: Mapped[str] = mapped_column(String(60), default="prometheus-alertmanager", nullable=False)
+    fingerprint: Mapped[str] = mapped_column(String(120), nullable=False)
+    alertname: Mapped[str] = mapped_column(String(160), nullable=False)
+    service: Mapped[str] = mapped_column(String(120), nullable=False)
+    severity: Mapped[str] = mapped_column(String(20), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    labels: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict, nullable=False)
+    annotations: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict, nullable=False)
+    raw_digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    conflict_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    first_received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class IncidentEvidence(Base):
+    __tablename__ = "incident_evidence"
+    __table_args__ = (
+        UniqueConstraint("incident_id", "evidence_key", name="uq_incident_evidence_key"),
+        Index("ix_incident_evidence_incident", "incident_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
+    incident_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("incidents.id", ondelete="CASCADE"), nullable=False
+    )
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    evidence_key: Mapped[str] = mapped_column(String(80), nullable=False)
+    kind: Mapped[str] = mapped_column(String(30), nullable=False)
+    source: Mapped[str] = mapped_column(String(80), nullable=False)
+    query: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="ok", nullable=False)
+    missing_reason: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    observed_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    observed_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict, nullable=False)
+    digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class IncidentHypothesis(Base):
+    __tablename__ = "incident_hypotheses"
+    __table_args__ = (Index("ix_incident_hypotheses_incident", "incident_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
+    incident_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("incidents.id", ondelete="CASCADE"), nullable=False
+    )
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    service: Mapped[str] = mapped_column(String(120), nullable=False)
+    category: Mapped[str] = mapped_column(String(60), nullable=False)
+    confidence: Mapped[str] = mapped_column(String(20), nullable=False)
+    evidence_ids: Mapped[list[str]] = mapped_column(JSONType, default=list, nullable=False)
+    generator: Mapped[str] = mapped_column(String(80), nullable=False)
+    model: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    prompt_version: Mapped[str] = mapped_column(String(60), default="", nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="proposed", nullable=False)
+    validation_status: Mapped[str] = mapped_column(String(20), default="valid", nullable=False)
+    validation_errors: Mapped[list[str]] = mapped_column(JSONType, default=list, nullable=False)
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    decision_reason: Mapped[str] = mapped_column(String(500), default="", nullable=False)
+    window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    window_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class EvaluationRun(Base):
     __tablename__ = "evaluation_runs"
 
@@ -529,6 +646,10 @@ __all__ = [
     "EvaluationRun",
     "Finding",
     "FindingAction",
+    "Incident",
+    "IncidentAlert",
+    "IncidentEvidence",
+    "IncidentHypothesis",
     "Installation",
     "Job",
     "Membership",

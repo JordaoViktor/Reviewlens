@@ -9,7 +9,7 @@ COMPOSE := docker compose
 E2E_API_PORT ?= 8010
 
 .PHONY: help bootstrap up up-observability up-logs down clean-demo migrate seed demo-review worker dispatcher reconcile \
-	lint typecheck test test-unit test-integration test-security test-all test-e2e eval-fake eval-v2 eval-prompts eval-local eval-report ml-dataset ml-train ml-status ml-promote ml-rollback ml-drift mcp \
+	lint typecheck test test-unit test-integration test-security test-all test-e2e eval-fake eval-v2 eval-prompts eval-local eval-report ml-dataset ml-train ml-status ml-promote ml-rollback ml-drift aiops-eval mcp \
 	contracts check-contracts logs psql fmt
 
 help: ## Show available targets
@@ -121,6 +121,9 @@ ml-rollback: ## Manually rollback to the previous promoted model
 
 ml-drift: ## Explainable mean-shift drift report vs the active model
 	cd $(API_DIR) && $(VENV)/python -m reviewlens.mlops.cli drift --dataset ../../mlops/datasets/needs-review-v1.json
+
+aiops-eval: ## Evaluate AIOps replay incidents (deterministic baseline vs fake/adversarial AI)
+	cd $(API_DIR) && $(VENV)/python -m reviewlens.aiops.cli evaluate --dataset ../../evals/aiops/incidents-v1.json
 
 mcp: ## Run the read-only MCP stdio server (requires MCP_READ_TOKEN)
 	cd $(API_DIR) && $(VENV)/python -m reviewlens.mcp.server

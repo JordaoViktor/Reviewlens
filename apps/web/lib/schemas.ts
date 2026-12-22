@@ -442,3 +442,47 @@ export const GitHubStatusSchema = z.object({
   ),
 });
 export type GitHubStatus = z.infer<typeof GitHubStatusSchema>;
+
+export const IncidentSummarySchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  service: z.string(),
+  severity: z.string(),
+  status: z.string(),
+  dedupe_key: z.string(),
+  alert_count: z.number(),
+  first_seen_at: z.string(),
+  last_seen_at: z.string(),
+  resolved_at: z.string().nullable(),
+  analysis_meta: z.record(z.string(), z.unknown()).default({}),
+  created_at: z.string(),
+});
+export const IncidentListSchema = z.object({ items: z.array(IncidentSummarySchema) });
+export type IncidentSummary = z.infer<typeof IncidentSummarySchema>;
+
+export const IncidentDetailSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  service: z.string(),
+  severity: z.string(),
+  status: z.string(),
+  dedupe_key: z.string(),
+  alert_count: z.number(),
+  first_seen_at: z.string(),
+  last_seen_at: z.string(),
+  resolved_at: z.string().nullable(),
+  labels: z.record(z.string(), z.unknown()).default({}),
+  annotations: z.record(z.string(), z.unknown()).default({}),
+  analysis_meta: z.record(z.string(), z.unknown()).default({}),
+  approval_state: z.string(),
+  alerts: z.array(z.record(z.string(), z.unknown())).default([]),
+  evidence: z.array(z.record(z.string(), z.unknown())).default([]),
+  hypotheses: z.array(z.record(z.string(), z.unknown())).default([]),
+  limitations: z.array(z.string()).default([]),
+  ai_status: z.string(),
+  ai_reason: z.string().default(""),
+  telemetry_status: z.string(),
+  approval_required: z.boolean(),
+  auto_remediation: z.boolean(),
+});
+export type IncidentDetail = z.infer<typeof IncidentDetailSchema>;

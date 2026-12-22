@@ -53,6 +53,17 @@ class Settings(BaseSettings):
     ml_model_path: str = "model-artifacts/active.json"
     ml_registry_path: str = "model-artifacts/registry.json"
     mlflow_tracking_uri: str = ""
+    aiops_webhook_token: str = ""
+    aiops_workspace_slug: str = "demo"
+    aiops_prometheus_url: str = ""
+    aiops_elasticsearch_url: str = ""
+    aiops_jaeger_url: str = ""
+    aiops_pulseapi_base_url: str = ""
+    aiops_pulseapi_token: str = ""
+    aiops_window_max_minutes: int = 120
+    aiops_query_timeout_seconds: int = 5
+    aiops_llm_timeout_seconds: int = 10
+    aiops_ai_enabled: bool = True
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen3:4b"
     ollama_timeout_seconds: int = 60

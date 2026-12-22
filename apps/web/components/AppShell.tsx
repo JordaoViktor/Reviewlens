@@ -6,6 +6,7 @@ import {
   FolderGit2,
   LayoutDashboard,
   LogOut,
+  Siren,
   Settings,
   ShieldCheck,
 } from "lucide-react";
@@ -21,6 +22,7 @@ import { cn } from "@/components/ui";
 const navigation = [
   { href: "/", label: "Overview", icon: LayoutDashboard },
   { href: "/repositories", label: "Repositories", icon: FolderGit2 },
+  { href: "/incidents", label: "Incidents", icon: Siren },
   { href: "/evaluations", label: "Evaluations", icon: FlaskConical },
   { href: "/settings", label: "Settings", icon: Settings },
 ];

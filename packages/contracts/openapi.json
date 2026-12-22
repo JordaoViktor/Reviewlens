@@ -1,6 +1,259 @@
 {
   "components": {
     "schemas": {
+      "AIOpsAlertIngestResponse": {
+        "properties": {
+          "alerts_processed": {
+            "title": "Alerts Processed",
+            "type": "integer"
+          },
+          "conflicts": {
+            "title": "Conflicts",
+            "type": "integer"
+          },
+          "incident_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Incident Ids",
+            "type": "array"
+          },
+          "incidents_created": {
+            "title": "Incidents Created",
+            "type": "integer"
+          },
+          "incidents_updated": {
+            "title": "Incidents Updated",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "alerts_processed",
+          "incidents_created",
+          "incidents_updated",
+          "conflicts",
+          "incident_ids"
+        ],
+        "title": "AIOpsAlertIngestResponse",
+        "type": "object"
+      },
+      "AIOpsAnalyzeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "use_ai": {
+            "default": true,
+            "title": "Use Ai",
+            "type": "boolean"
+          },
+          "window_minutes": {
+            "default": 30,
+            "maximum": 360.0,
+            "minimum": 1.0,
+            "title": "Window Minutes",
+            "type": "integer"
+          }
+        },
+        "title": "AIOpsAnalyzeRequest",
+        "type": "object"
+      },
+      "AIOpsHypothesisDecisionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "approve",
+              "dismiss"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "AIOpsHypothesisDecisionRequest",
+        "type": "object"
+      },
+      "AIOpsIncidentDetail": {
+        "properties": {
+          "ai_reason": {
+            "title": "Ai Reason",
+            "type": "string"
+          },
+          "ai_status": {
+            "title": "Ai Status",
+            "type": "string"
+          },
+          "alert_count": {
+            "title": "Alert Count",
+            "type": "integer"
+          },
+          "alerts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "analysis_meta": {
+            "additionalProperties": true,
+            "title": "Analysis Meta",
+            "type": "object"
+          },
+          "annotations": {
+            "additionalProperties": true,
+            "title": "Annotations",
+            "type": "object"
+          },
+          "approval_required": {
+            "title": "Approval Required",
+            "type": "boolean"
+          },
+          "approval_state": {
+            "title": "Approval State",
+            "type": "string"
+          },
+          "auto_remediation": {
+            "title": "Auto Remediation",
+            "type": "boolean"
+          },
+          "dedupe_key": {
+            "title": "Dedupe Key",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "first_seen_at": {
+            "format": "date-time",
+            "title": "First Seen At",
+            "type": "string"
+          },
+          "hypotheses": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Hypotheses",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "labels": {
+            "additionalProperties": true,
+            "title": "Labels",
+            "type": "object"
+          },
+          "last_seen_at": {
+            "format": "date-time",
+            "title": "Last Seen At",
+            "type": "string"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "service": {
+            "title": "Service",
+            "type": "string"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "telemetry_status": {
+            "title": "Telemetry Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "service",
+          "severity",
+          "status",
+          "dedupe_key",
+          "alert_count",
+          "first_seen_at",
+          "last_seen_at",
+          "resolved_at",
+          "labels",
+          "annotations",
+          "analysis_meta",
+          "approval_state",
+          "alerts",
+          "evidence",
+          "hypotheses",
+          "limitations",
+          "ai_status",
+          "ai_reason",
+          "telemetry_status",
+          "approval_required",
+          "auto_remediation"
+        ],
+        "title": "AIOpsIncidentDetail",
+        "type": "object"
+      },
+      "AIOpsIncidentListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "AIOpsIncidentListResponse",
+        "type": "object"
+      },
       "AgentRunOut": {
         "properties": {
           "agent": {
@@ -2822,6 +3075,242 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/aiops/incidents": {
+      "get": {
+        "operationId": "get_incidents_api_v1_aiops_incidents_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "service",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Service"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIOpsIncidentListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Incidents",
+        "tags": [
+          "aiops"
+        ]
+      }
+    },
+    "/api/v1/aiops/incidents/{incident_id}": {
+      "get": {
+        "operationId": "get_incident_api_v1_aiops_incidents__incident_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIOpsIncidentDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Incident",
+        "tags": [
+          "aiops"
+        ]
+      }
+    },
+    "/api/v1/aiops/incidents/{incident_id}/analyze": {
+      "post": {
+        "operationId": "analyze_incident_route_api_v1_aiops_incidents__incident_id__analyze_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AIOpsAnalyzeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIOpsIncidentDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Analyze Incident Route",
+        "tags": [
+          "aiops"
+        ]
+      }
+    },
+    "/api/v1/aiops/incidents/{incident_id}/hypotheses/{hypothesis_id}/decision": {
+      "post": {
+        "operationId": "decide_hypothesis_route_api_v1_aiops_incidents__incident_id__hypotheses__hypothesis_id__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "hypothesis_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Hypothesis Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AIOpsHypothesisDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIOpsIncidentDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide Hypothesis Route",
+        "tags": [
+          "aiops"
+        ]
+      }
+    },
     "/api/v1/analytics/overview": {
       "get": {
         "operationId": "analytics_overview_api_v1_analytics_overview_get",
@@ -4348,6 +4837,27 @@
         "summary": "Readyz",
         "tags": [
           "operations"
+        ]
+      }
+    },
+    "/webhooks/alertmanager": {
+      "post": {
+        "operationId": "alertmanager_webhook_webhooks_alertmanager_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIOpsAlertIngestResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Alertmanager Webhook",
+        "tags": [
+          "aiops"
         ]
       }
     },
