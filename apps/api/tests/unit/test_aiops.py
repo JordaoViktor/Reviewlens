@@ -310,3 +310,122 @@ async def test_aiops_replay_evaluation_invariants(tmp_path: Path) -> None:
     assert (tmp_path / "results" / "latest-aiops-replay.json").exists()
     saved = json.loads((tmp_path / "results" / "latest-aiops-replay.json").read_text())
     assert saved["dataset_version"] == "aiops-replay-v1"
+
+
+def test_low_risk_markdown_suggestion_rules_and_no_write() -> None:
+    from reviewlens.aiops.suggestions import classify_risk, render_suggestion_markdown
+
+    base = {
+        "severity": "medium",
+        "service": "reviewlens-worker",
+        "generator": "deterministic_baseline",
+        "title": "Elevated latency",
+        "summary": "Deterministic baseline flagged llm_p95. Linked evidence: ev-metrics-llm-p95.",
+        "evidence_ids": ["ev-metrics-llm-p95"],
+    }
+    assert classify_risk({"category": "latency"}, {"severity": "critical"}) == "low"
+    assert classify_risk({"category": "data_missing"}, {"severity": "critical"}) == "low"
+    assert classify_risk({"category": "resource_saturation"}, {"severity": "medium"}) == "medium"
+    assert classify_risk({"category": "error_rate"}, {"severity": "critical"}) == "high"
+    assert classify_risk({"category": "error_rate"}, {"severity": "low"}) == "medium"
+    evidence = {
+        "ev-metrics-llm-p95": {
+            "evidence_id": "ev-metrics-llm-p95",
+            "status": "ok",
+            "source": "prometheus",
+            "missing_reason": "",
+        }
+    }
+    markdown = render_suggestion_markdown({**base, "category": "latency"}, base, evidence)
+    assert "not applied" in markdown
+    assert "ev-metrics-llm-p95" in markdown
+    assert "kubectl" not in markdown
+    assert "auto" not in markdown.lower() or "automatically" in markdown.lower()
+    high = render_suggestion_markdown({**base, "category": "availability"}, base, evidence)
+    assert high == ""
+
+    missing_evidence = {
+        "ev-logs": {
+            "evidence_id": "ev-logs",
+            "status": "missing",
+            "source": "elasticsearch",
+            "missing_reason": "elasticsearch_not_configured",
+        }
+    }
+    missing_md = render_suggestion_markdown(
+        {**base, "category": "data_missing", "evidence_ids": ["ev-logs"]}, base, missing_evidence
+    )
+    assert "AIOPS_ELASTICSEARCH_URL" in missing_md
+    assert "not applied" in missing_md
+
+
+@pytest.mark.asyncio
+async def test_graph_attaches_markdown_only_for_low_risk_hypotheses(tmp_path: Path) -> None:
+    settings = _settings(tmp_path)
+    base = 1766419200.0
+    since = datetime.fromtimestamp(base, tz=UTC)
+    until = since + timedelta(minutes=10)
+    latency_evidence = [
+        {
+            "evidence_id": "ev-metrics-llm-p95",
+            "kind": "metrics",
+            "source": "prometheus",
+            "query": "demo",
+            "status": "ok",
+            "missing_reason": "",
+            "window_start": since.isoformat(),
+            "window_end": until.isoformat(),
+            "payload": {
+                "metric": "llm_p95",
+                "points": [[base + i * 60, 5.0 if i < 9 else 90.0] for i in range(10)],
+            },
+            "digest": "demo",
+        }
+    ]
+    result = await run_aiops_analysis(
+        settings=settings,
+        incident={"service": "reviewlens-worker", "severity": "medium", "title": "LLM latency"},
+        since=since,
+        until=until,
+        provider=ReplayTelemetryProvider(latency_evidence),
+        interpreter=None,
+        ai_requested=False,
+    )
+    assert result["hypotheses"]
+    hypothesis = result["hypotheses"][0]
+    assert hypothesis["category"] == "latency"
+    assert hypothesis["risk_level"] == "low"
+    assert hypothesis["suggestion_status"] == "proposed_not_applied"
+    assert "not applied" in hypothesis["change_suggestion_markdown"]
+    assert "ev-metrics-llm-p95" in hypothesis["change_suggestion_markdown"]
+
+    queue_evidence = [
+        {
+            "evidence_id": "ev-metrics-queue-depth",
+            "kind": "metrics",
+            "source": "prometheus",
+            "query": "demo",
+            "status": "ok",
+            "missing_reason": "",
+            "window_start": since.isoformat(),
+            "window_end": until.isoformat(),
+            "payload": {
+                "metric": "queue_depth",
+                "points": [[base + i * 60, 1.0 if i < 9 else 18.0] for i in range(10)],
+            },
+            "digest": "demo",
+        }
+    ]
+    queue_result = await run_aiops_analysis(
+        settings=settings,
+        incident={"service": "reviewlens-worker", "severity": "medium", "title": "Queue backlog"},
+        since=since,
+        until=until,
+        provider=ReplayTelemetryProvider(queue_evidence),
+        interpreter=None,
+        ai_requested=False,
+    )
+    medium = queue_result["hypotheses"][0]
+    assert medium["risk_level"] in {"medium", "high"}
+    assert medium["change_suggestion_markdown"] == ""
+    assert medium["suggestion_status"] == "not_generated"

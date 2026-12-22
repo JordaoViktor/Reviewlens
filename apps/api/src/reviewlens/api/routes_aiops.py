@@ -5,6 +5,7 @@ import uuid
 from typing import Any
 
 from fastapi import APIRouter, Query, Request
+from fastapi.responses import PlainTextResponse
 from sqlalchemy import select
 
 from reviewlens.aiops.alerts import AlertPayloadError, ingest_alertmanager_payload
@@ -119,6 +120,35 @@ async def analyze_incident_route(
         window_minutes=body.window_minutes,
         use_ai=body.use_ai,
         actor_id=principal.user_id,
+    )
+
+
+@router.get(
+    "/incidents/{incident_id}/hypotheses/{hypothesis_id}/suggestion.md",
+    response_class=PlainTextResponse,
+)
+async def get_hypothesis_suggestion(
+    incident_id: uuid.UUID,
+    hypothesis_id: uuid.UUID,
+    session: SessionDep,
+    principal: PrincipalDep,
+) -> PlainTextResponse:
+    await incident_detail(session, workspace_id=principal.workspace_id, incident_id=incident_id)
+    hypothesis = await session.scalar(
+        select(models.IncidentHypothesis).where(
+            models.IncidentHypothesis.id == hypothesis_id,
+            models.IncidentHypothesis.incident_id == incident_id,
+            models.IncidentHypothesis.workspace_id == principal.workspace_id,
+        )
+    )
+    if hypothesis is None or not hypothesis.change_suggestion_markdown:
+        raise APIError(404, "not_found", "No low-risk markdown suggestion for this hypothesis.")
+    return PlainTextResponse(
+        hypothesis.change_suggestion_markdown,
+        media_type="text/markdown; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="reviewlens-suggestion-{hypothesis.id}.md"'
+        },
     )
 
 

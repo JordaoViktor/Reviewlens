@@ -185,8 +185,10 @@ Alertmanager webhook ingestion is exposed at `POST /webhooks/alertmanager` (opti
 `AIOPS_WEBHOOK_TOKEN`), with incident dedupe, bounded read-only telemetry (Prometheus/queue, optional
 Elasticsearch/Jaeger/PulseAPI), deterministic anomaly baseline and an evidence-validated diagnostic
 graph. Operators approve/dismiss hypotheses in `/incidents`; no remediation is executed automatically
-and missing telemetry is shown as missing. Run `make aiops-eval` for the synthetic replay evaluation.
-See `docs/engineering-lab/AIOPS.md`.
+and missing telemetry is shown as missing. For low-risk hypotheses (`data_missing`, `latency`), ReviewLens
+generates a downloadable Markdown change proposal (`proposed_not_applied`) — it is human-reviewed and
+never auto-applied, edited or executed; medium/high-risk hypotheses get no suggestion. Run
+`make aiops-eval` for the synthetic replay evaluation. See `docs/engineering-lab/AIOPS.md`.
 
 ## Local Kubernetes, Nginx and Terraform study
 

@@ -75,6 +75,7 @@ async def _evaluate_config(
     mttr_values: list[float] = []
     rejected_total = 0
     validation_error_total = 0
+    suggestions_proposed = 0
     case_rows: list[dict[str, Any]] = []
     for item in incidents:
         since = _parse_iso(str(item["window_start"]))
@@ -131,6 +132,9 @@ async def _evaluate_config(
             false_positives += sum(1 for h in hypotheses if h not in matching)
         if incident_ok:
             matched += 1
+        for hypothesis in hypotheses:
+            if hypothesis.get("change_suggestion_markdown"):
+                suggestions_proposed += 1
         rejected_total += int(result.get("rejected_count", 0) or 0)
         validation_error_total += len(result.get("validation_errors", []))
         case_rows.append(
@@ -160,6 +164,7 @@ async def _evaluate_config(
             "false_positives_per_incident": round(false_positives / total, 4),
             "schema_or_unsupported_rejections": rejected_total,
             "validation_errors": validation_error_total,
+            "low_risk_suggestions_proposed": suggestions_proposed,
             "mtta_proxy_ms": round(statistics.mean(elapsed_values), 2) if elapsed_values else 0.0,
             "mttr_proxy_ms": round(statistics.mean(mttr_values), 2) if mttr_values else 0.0,
         },
@@ -205,6 +210,10 @@ async def evaluate_aiops(
             cfg["summary"]["evidence_validity_rate"] == 1.0 for cfg in (baseline, fake_ai, unsupported)
         ),
         "unsupported_claims_rejected": unsupported["summary"]["schema_or_unsupported_rejections"] > 0,
+        "low_risk_markdown_suggestions_present": baseline["summary"][
+            "low_risk_suggestions_proposed"
+        ]
+        >= 1,
         "no_insufficient_data_hypotheses": all(
             not any(
                 case["hypotheses"] > 0

@@ -12,6 +12,7 @@ from langgraph.graph import END, StateGraph
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from reviewlens.aiops.anomaly import detect_anomalies
+from reviewlens.aiops.suggestions import classify_risk, render_suggestion_markdown
 from reviewlens.aiops.telemetry import LocalTelemetryProvider, TelemetryProvider
 from reviewlens.config import Settings
 
@@ -389,7 +390,18 @@ async def _validate_node(state: AIOpsState) -> dict[str, Any]:
         if dedupe_key in seen:
             continue
         seen.add(dedupe_key)
-        validated.append(draft.model_dump(mode="json"))
+        hypothesis = draft.model_dump(mode="json")
+        risk_level = classify_risk(hypothesis, state["incident"])
+        hypothesis["risk_level"] = risk_level
+        if risk_level == "low":
+            hypothesis["change_suggestion_markdown"] = render_suggestion_markdown(
+                hypothesis, state["incident"], evidence_by_id
+            )
+            hypothesis["suggestion_status"] = "proposed_not_applied"
+        else:
+            hypothesis["change_suggestion_markdown"] = ""
+            hypothesis["suggestion_status"] = "not_generated"
+        validated.append(hypothesis)
     limitations: list[str] = []
     missing = [item for item in state.get("evidence", []) if item.get("status") != "ok"]
     if missing:

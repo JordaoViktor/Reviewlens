@@ -210,6 +210,7 @@ export default function IncidentsPage() {
                                 <p className="text-sm font-semibold text-slate-900">{String(hypothesis.title)}</p>
                                 <div className="flex flex-wrap items-center gap-2">
                                   <Badge>{String(hypothesis.category)}</Badge>
+                                  <Badge>risk: {String(hypothesis.risk_level ?? "unknown")}</Badge>
                                   <Badge>{String(hypothesis.confidence)}</Badge>
                                   <Badge>{String(hypothesis.status)}</Badge>
                                 </div>
@@ -222,6 +223,34 @@ export default function IncidentsPage() {
                                   : "—"}{" "}
                                 · model {String(hypothesis.model || "—")}
                               </p>
+                              {hypothesis.change_suggestion_markdown ? (
+                                <div className="mt-2 rounded border border-sky-200 bg-sky-50 p-2">
+                                  <p className="text-xs font-semibold text-sky-950">
+                                    Low-risk change proposal (Markdown, not applied)
+                                  </p>
+                                  <p className="mt-1 text-xs text-sky-900">
+                                    Suggestion status: {String(hypothesis.suggestion_status)} · approval of the
+                                    hypothesis does not apply this change.
+                                  </p>
+                                  <div className="mt-2 flex flex-wrap gap-2">
+                                    <a
+                                      className="inline-flex rounded border border-sky-300 bg-white px-2 py-1 text-xs font-medium text-sky-900 hover:bg-sky-100"
+                                      href={`/api/v1/aiops/incidents/${detail.id}/hypotheses/${String(hypothesis.id)}/suggestion.md`}
+                                      download
+                                    >
+                                      Download .md
+                                    </a>
+                                  </div>
+                                  <details className="mt-2">
+                                    <summary className="cursor-pointer text-xs text-sky-900">Preview proposal</summary>
+                                    <pre className="mt-1 max-h-72 overflow-auto whitespace-pre-wrap rounded bg-white p-2 text-[10px] text-slate-700">
+                                      {String(hypothesis.change_suggestion_markdown)}
+                                    </pre>
+                                  </details>
+                                </div>
+                              ) : (
+                                <p className="mt-1 text-slate-500">No low-risk markdown change suggestion.</p>
+                              )}
                               {hypothesis.status === "proposed" ? (
                                 <div className="mt-2 flex gap-2">
                                   <Button

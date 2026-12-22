@@ -588,6 +588,9 @@ class IncidentHypothesis(Base):
     model: Mapped[str] = mapped_column(String(120), default="", nullable=False)
     prompt_version: Mapped[str] = mapped_column(String(60), default="", nullable=False)
     status: Mapped[str] = mapped_column(String(20), default="proposed", nullable=False)
+    risk_level: Mapped[str] = mapped_column(String(20), default="unknown", nullable=False)
+    change_suggestion_markdown: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    suggestion_status: Mapped[str] = mapped_column(String(30), default="not_generated", nullable=False)
     validation_status: Mapped[str] = mapped_column(String(20), default="valid", nullable=False)
     validation_errors: Mapped[list[str]] = mapped_column(JSONType, default=list, nullable=False)
     decided_by: Mapped[uuid.UUID | None] = mapped_column(

@@ -3311,6 +3311,59 @@
         ]
       }
     },
+    "/api/v1/aiops/incidents/{incident_id}/hypotheses/{hypothesis_id}/suggestion.md": {
+      "get": {
+        "operationId": "get_hypothesis_suggestion_api_v1_aiops_incidents__incident_id__hypotheses__hypothesis_id__suggestion_md_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "hypothesis_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Hypothesis Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Hypothesis Suggestion",
+        "tags": [
+          "aiops"
+        ]
+      }
+    },
     "/api/v1/analytics/overview": {
       "get": {
         "operationId": "analytics_overview_api_v1_analytics_overview_get",

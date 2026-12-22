@@ -244,3 +244,99 @@ async def test_incident_analysis_approval_audit_and_window_bounds(
         )
         assert len(approvals) == 1
         assert approvals[0].metadata_json["remediation_executed"] is False
+
+
+@pytest.mark.asyncio
+async def test_low_risk_suggestion_markdown_download(
+    api_client: httpx.AsyncClient,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import reviewlens.aiops.service as aiops_service
+    from tests.helpers import session_scope
+
+    await seed_demo(settings)
+    await login(api_client)
+    created = await api_client.post(
+        "/webhooks/alertmanager",
+        json={
+            "version": "4",
+            "status": "firing",
+            "alerts": [
+                {
+                    "status": "firing",
+                    "labels": {
+                        "alertname": "ReviewLensLlmLatencyHigh",
+                        "service": "reviewlens-worker",
+                        "severity": "warning",
+                    },
+                    "annotations": {"summary": "LLM latency high (local)"},
+                    "startsAt": "2026-12-22T17:00:00Z",
+                    "endsAt": "0001-01-01T00:00:00Z",
+                    "fingerprint": "latency-fp-1",
+                }
+            ],
+        },
+    )
+    assert created.status_code == 200
+    incident_id = created.json()["incident_ids"][0]
+    now = datetime.now(UTC)
+    since = (now - timedelta(minutes=10)).isoformat()
+    until = now.isoformat()
+    base = now.timestamp() - 600
+    evidence = [
+        {
+            "evidence_id": "ev-metrics-llm-p95",
+            "kind": "metrics",
+            "source": "replay",
+            "query": "bounded replay",
+            "status": "ok",
+            "missing_reason": "",
+            "window_start": since,
+            "window_end": until,
+            "payload": {
+                "metric": "llm_p95",
+                "points": [[base + i * 60, 5.0 if i < 9 else 90.0] for i in range(10)],
+            },
+            "digest": "replay",
+        }
+    ]
+
+    def fake_provider(settings: Settings, session: Any) -> ReplayTelemetryProvider:
+        del settings, session
+        return ReplayTelemetryProvider(evidence)
+
+    monkeypatch.setattr(aiops_service, "LocalTelemetryProvider", fake_provider)
+    analyzed = await api_client.post(
+        f"/api/v1/aiops/incidents/{incident_id}/analyze",
+        json={"window_minutes": 30, "use_ai": False},
+    )
+    assert analyzed.status_code == 200, analyzed.text
+    hypothesis = analyzed.json()["hypotheses"][0]
+    assert hypothesis["category"] == "latency"
+    assert hypothesis["risk_level"] == "low"
+    assert hypothesis["suggestion_status"] == "proposed_not_applied"
+    assert hypothesis["has_suggestion"] is True
+    assert "not applied" in hypothesis["change_suggestion_markdown"]
+    assert "ev-metrics-llm-p95" in hypothesis["change_suggestion_markdown"]
+
+    suggestion = await api_client.get(
+        f"/api/v1/aiops/incidents/{incident_id}/hypotheses/{hypothesis['id']}/suggestion.md"
+    )
+    assert suggestion.status_code == 200
+    assert suggestion.headers["content-type"].startswith("text/markdown")
+    assert "attachment" in suggestion.headers.get("content-disposition", "")
+    assert "not applied" in suggestion.text
+    assert "ev-metrics-llm-p95" in suggestion.text
+
+    async with session_scope(settings) as session:
+        audits = list(
+            (
+                await session.execute(
+                    select(models.AuditEvent).where(
+                        models.AuditEvent.action == "aiops.hypothesis.approved"
+                    )
+                )
+            ).scalars()
+        )
+        assert audits == []

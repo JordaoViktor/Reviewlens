@@ -70,6 +70,16 @@ digest. Missing telemetry is shown as missing in the incident view and limitatio
 - Validation requires: schema-valid draft, exact incident service, non-empty evidence IDs that exist
   and have `status=ok`, summary referencing an evidence ID, window inside the incident analysis window,
   allowed category, and no remediation/action/command language. Invalid drafts are rejected and counted.
+- Deterministic risk classification: `data_missing` and `latency` hypotheses are `low` risk; queue/resource
+  saturation and other categories are `medium`; availability/error-rate hypotheses are `high` when
+  incident severity is high/critical (otherwise medium). AI confidence never lowers deterministic risk.
+- For **low-risk** hypotheses only, the system generates a Markdown change proposal (stored on the
+  hypothesis as `change_suggestion_markdown`, status `proposed_not_applied`) with incident context,
+  linked evidence IDs, proposed observability/runbook/alert-threshold documentation change, validation,
+  rollback notes and an explicit "not applied" notice. Medium/high-risk hypotheses get no suggestion.
+  Operators can download it from `/incidents` or `GET /api/v1/aiops/incidents/{id}/hypotheses/{hid}/suggestion.md`.
+  Approving a hypothesis records triage review only; it never applies the suggested change, runs commands
+  or edits repository files. Migration `d1c2e3f4a5b6` adds risk/suggestion columns.
 - Missing telemetry yields no fabricated diagnosis; limitations explicitly mark missing evidence.
 - Analysis is persisted and audited (`aiops.incident.analyzed`).
 
