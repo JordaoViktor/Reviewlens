@@ -97,6 +97,18 @@ export function AppShell({ children }: { children: ReactNode }) {
           </span>
         </div>
       ) : null}
+      {!me.demo_mode && me.github_mode === "github_read_only" ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-center gap-2 border-b border-sky-300 bg-sky-100 px-4 py-2 text-center text-sm font-medium text-sky-950"
+        >
+          <ShieldCheck aria-hidden="true" className="size-4" />
+          <span>
+            GitHub read-only mode: pull requests are fetched with a read-only installation. Publishing is
+            disabled.
+          </span>
+        </div>
+      ) : null}
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">

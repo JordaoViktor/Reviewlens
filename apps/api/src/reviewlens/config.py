@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import Field, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field, field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     github_webhook_secret: str = ""
     github_api_version: str = "2022-11-28"
     github_api_base_url: str = "https://api.github.com"
+    github_allowed_repositories: Annotated[list[str], NoDecode] = Field(default_factory=list)
     publishing_enabled: bool = False
     llm_provider: Literal["fake", "ollama"] = "fake"
     ollama_base_url: str = "http://127.0.0.1:11434"
@@ -82,8 +83,56 @@ class Settings(BaseSettings):
     demo_admin_password: str = ""
     demo_workspace_name: str = "ReviewLens Demo"
 
+    @field_validator("github_allowed_repositories", mode="before")
+    @classmethod
+    def parse_repository_allowlist(cls, value: Any) -> list[str]:
+        if value is None:
+            return []
+        if isinstance(value, str):
+            raw = value.strip()
+            if not raw:
+                return []
+            if raw.startswith("["):
+                import json
+
+                try:
+                    parsed = json.loads(raw)
+                except json.JSONDecodeError as exc:
+                    raise ValueError("GITHUB_ALLOWED_REPOSITORIES must be valid JSON or comma-separated") from exc
+                if not isinstance(parsed, list):
+                    raise ValueError("GITHUB_ALLOWED_REPOSITORIES must be a list")
+                value = parsed
+            else:
+                value = list(raw.replace(";", ",").split(","))
+        if not isinstance(value, (list, tuple)):
+            raise ValueError("GITHUB_ALLOWED_REPOSITORIES must be a list or comma-separated string")
+        normalized: list[str] = []
+        for item in value:
+            slug = str(item).strip().lower()
+            if not slug:
+                continue
+            if "/" not in slug or slug.count("/") != 1 or slug.startswith("/") or slug.endswith("/"):
+                raise ValueError("GITHUB_ALLOWED_REPOSITORIES entries must use owner/name")
+            if slug not in normalized:
+                normalized.append(slug)
+        return normalized
+
+    @property
+    def github_mode(self) -> str:
+        if self.demo_mode:
+            return "demo"
+        if self.github_enabled:
+            return "github_publish" if self.publishing_enabled else "github_read_only"
+        return "local"
+
+    @property
+    def github_allowlist(self) -> set[str]:
+        return set(self.github_allowed_repositories)
+
     @model_validator(mode="after")
     def validate_safety(self) -> Settings:
+        if self.publishing_enabled and not self.github_enabled:
+            raise ValueError("PUBLISHING_ENABLED requires GITHUB_ENABLED")
         if self.demo_mode and self.app_env not in {"local", "test", "development"}:
             raise ValueError("DEMO_MODE must be disabled outside local/development environments")
         if self.demo_mode and self.github_enabled:

@@ -16,6 +16,7 @@ from reviewlens.api.middleware import (
     RequestContextMiddleware,
 )
 from reviewlens.api.routes_auth import router as auth_router
+from reviewlens.api.routes_github import router as github_router
 from reviewlens.api.routes_misc import router as misc_router
 from reviewlens.api.routes_publications import router as publications_router
 from reviewlens.api.routes_repositories import router as repositories_router
@@ -105,6 +106,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     app.include_router(auth_router)
+    app.include_router(github_router)
     app.include_router(repositories_router)
     app.include_router(reviews_router)
     app.include_router(publications_router)

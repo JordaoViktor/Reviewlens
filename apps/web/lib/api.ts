@@ -7,6 +7,7 @@ import {
   EvaluationListSchema,
   FindingListSchema,
   FindingSchema,
+  GitHubStatusSchema,
   MeSchema,
   PolicySchema,
   PublicationListSchema,
@@ -21,6 +22,7 @@ import {
   type Analytics,
   type Evaluation,
   type Finding,
+  type GitHubStatus,
   type Me,
   type Policy,
   type Publication,
@@ -296,6 +298,24 @@ export const api = {
       "POST",
       `/api/v1/repositories/${repositoryId}/sync`,
     ),
+  getGitHubStatus: () =>
+    request<GitHubStatus>("GET", "/api/v1/github/status", {
+      schema: GitHubStatusSchema,
+      retryAuth: true,
+    }),
+  syncGitHubApp: () =>
+    request<{
+      mode: string;
+      installations_seen: number;
+      installations_added: number;
+      installations_updated: number;
+      repositories_seen: number;
+      repositories_added: number;
+      repositories_updated: number;
+      skipped_not_allowed: number;
+      skipped_cross_workspace: number;
+      diagnostics: string[];
+    }>("POST", "/api/v1/github/sync"),
   disconnectRepository: (repositoryId: string) =>
     request<Repository>("POST", `/api/v1/repositories/${repositoryId}/disconnect`, {
       schema: RepositorySchema,

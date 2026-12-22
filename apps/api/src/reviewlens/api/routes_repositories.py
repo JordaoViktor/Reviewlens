@@ -40,7 +40,7 @@ from reviewlens.application.services import (
 from reviewlens.demo_data import fixture_by_number, fixture_for_repository, list_fixtures
 from reviewlens.infrastructure import models
 from reviewlens.infrastructure.artifacts import ArtifactStore
-from reviewlens.infrastructure.github import load_github_client
+from reviewlens.infrastructure.github import github_repo_allowed, load_github_client
 from reviewlens.review.diffparse import parse_unified_diff
 from reviewlens.review.gate import normalize_policy
 from reviewlens.review.snapshot import (
@@ -272,7 +272,10 @@ async def sync_repository(
     session: SessionDep,
     principal: ReviewerDep,
     settings: SettingsDep,
+    state: str = Query(default="open"),
 ) -> dict[str, Any]:
+    if state not in {"open", "closed", "all"}:
+        raise APIError(400, "validation_error", "Invalid pull request state filter.")
     repo = await _owned_repo(session, principal, repository_id)
     repo.last_synced_at = datetime.now(UTC)
     seen = 0
@@ -309,6 +312,12 @@ async def sync_repository(
     elif repo.source == "github":
         if not settings.github_enabled:
             raise APIError(409, "github_disabled", "GitHub integration is disabled.")
+        if not github_repo_allowed(settings, repo.slug):
+            raise APIError(
+                403,
+                "repository_not_allowed",
+                "Repository is not in the configured GitHub allowlist.",
+            )
         if repo.installation_id is None:
             raise APIError(409, "installation_missing", "Repository has no installation.")
         installation = await session.scalar(
@@ -321,7 +330,7 @@ async def sync_repository(
             raise APIError(409, "installation_not_verified", "Installation is not verified.")
         client = load_github_client(settings)
         pulls = await client.list_pull_requests(
-            installation.github_installation_id, repo.slug, state="open"
+            installation.github_installation_id, repo.slug, state=state
         )
         for pull in pulls[:100]:
             seen += 1

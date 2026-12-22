@@ -103,6 +103,7 @@ async def _me_payload(session: SessionDep, principal: PrincipalDep, settings: Se
         "workspaces": workspaces,
         "csrf_token": principal.csrf_token,
         "demo_mode": settings.demo_mode,
+        "github_mode": settings.github_mode,
         "capabilities": {
             "can_review": can_review(principal.role),
             "can_publish": can_publish(principal.role),

@@ -109,10 +109,15 @@ the Compose path is documented but marked unverified in `docs/verification.md`.
 1. Register a GitHub App with metadata read, contents read and pull requests read (add pull requests
    write only if you will publish; checks write only for Check Runs).
 2. Set `GITHUB_ENABLED=true`, `GITHUB_APP_ID`, `GITHUB_PRIVATE_KEY_PATH` (mounted secret),
-   `GITHUB_WEBHOOK_SECRET`, and `PUBLISHING_ENABLED=true` when you are ready to publish.
+   `GITHUB_WEBHOOK_SECRET`, and keep `PUBLISHING_ENABLED=false` for read-only operation. Optionally set
+   `GITHUB_ALLOWED_REPOSITORIES` (JSON list or comma-separated `owner/name`) to restrict ingestion.
 3. Point the webhook at an HTTPS tunnel to `POST /webhooks/github`. The handler verifies the exact raw
    body with HMAC-SHA256, rejects replay/conflicting deliveries, records a payload digest and enqueues
    work in the same transaction.
+4. As workspace owner, call `POST /api/v1/github/sync` (or use **Sync GitHub App** in the dashboard) to
+   discover the selected installation repositories, then sync repository PR metadata with
+   `POST /api/v1/repositories/{id}/sync?state=all`. See
+   `docs/engineering-lab/RUNBOOK-github-read-only.md`.
 
 The private key is never needed by the scanner and is never sent to the model. See
 `docs/github-app.md`.

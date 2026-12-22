@@ -42,3 +42,46 @@ rules:
     pattern-either:
       - pattern: eval(...)
       - pattern: new Function(...)
+  - id: go.insecure-tls-skip-verify
+    languages: [go]
+    severity: ERROR
+    message: TLS certificate verification is disabled
+    metadata:
+      reviewlens_rule_id: go.insecure-tls-skip-verify
+      reviewlens_category: security
+      reviewlens_severity: high
+      reviewlens_confidence: high
+      reviewlens_title: TLS certificate verification disabled
+      reviewlens_suggestion: Remove InsecureSkipVerify and configure a trusted CA bundle.
+    pattern: "InsecureSkipVerify: true"
+  - id: go.default-http-client-no-timeout
+    languages: [go]
+    severity: WARNING
+    message: Default HTTP client is used without an explicit timeout
+    metadata:
+      reviewlens_rule_id: go.default-http-client-no-timeout
+      reviewlens_category: reliability
+      reviewlens_severity: medium
+      reviewlens_confidence: high
+      reviewlens_title: HTTP request uses default client without timeout
+      reviewlens_suggestion: Use an http.Client with an explicit Timeout.
+    pattern-either:
+      - pattern: http.Get(...)
+      - pattern: http.Post(...)
+      - pattern: http.Head(...)
+  - id: go.weak-hash
+    languages: [go]
+    severity: ERROR
+    message: Weak cryptographic hash algorithm
+    metadata:
+      reviewlens_rule_id: go.weak-hash
+      reviewlens_category: security
+      reviewlens_severity: medium
+      reviewlens_confidence: high
+      reviewlens_title: Weak hash algorithm used
+      reviewlens_suggestion: Use SHA-256 or stronger; avoid MD5/SHA-1 for security purposes.
+    pattern-either:
+      - pattern: md5.New()
+      - pattern: md5.Sum(...)
+      - pattern: sha1.New()
+      - pattern: sha1.Sum(...)

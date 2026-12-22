@@ -73,6 +73,14 @@ async def readyz(session: SessionDep, settings: SettingsDep) -> dict[str, Any]:
             "degraded": False,
             "note": "LLM health is reported through review coverage and analytics.",
         },
+        "github": {
+            "mode": settings.github_mode,
+            "enabled": settings.github_enabled,
+            "publishing_enabled": settings.publishing_enabled,
+            "read_only": settings.github_enabled and not settings.publishing_enabled,
+            "allowlist_configured": bool(settings.github_allowed_repositories),
+            "allowlisted_repositories": sorted(settings.github_allowed_repositories),
+        },
     }
     if not database_ok:
         raise APIError(

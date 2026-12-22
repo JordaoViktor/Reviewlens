@@ -205,11 +205,12 @@
               "enum": [
                 "python",
                 "javascript",
-                "typescript"
+                "typescript",
+                "go"
               ],
               "type": "string"
             },
-            "maxItems": 3,
+            "maxItems": 4,
             "title": "Languages",
             "type": "array"
           },
@@ -756,6 +757,148 @@
         "title": "FindingOut",
         "type": "object"
       },
+      "GitHubInstallationOut": {
+        "properties": {
+          "account_login": {
+            "title": "Account Login",
+            "type": "string"
+          },
+          "github_installation_id": {
+            "title": "Github Installation Id",
+            "type": "integer"
+          },
+          "repository_count": {
+            "title": "Repository Count",
+            "type": "integer"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "github_installation_id",
+          "account_login",
+          "state",
+          "repository_count"
+        ],
+        "title": "GitHubInstallationOut",
+        "type": "object"
+      },
+      "GitHubStatusResponse": {
+        "properties": {
+          "allowed_repositories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Repositories",
+            "type": "array"
+          },
+          "allowlist_configured": {
+            "title": "Allowlist Configured",
+            "type": "boolean"
+          },
+          "github_enabled": {
+            "title": "Github Enabled",
+            "type": "boolean"
+          },
+          "installations": {
+            "items": {
+              "$ref": "#/components/schemas/GitHubInstallationOut"
+            },
+            "title": "Installations",
+            "type": "array"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "publishing_enabled": {
+            "title": "Publishing Enabled",
+            "type": "boolean"
+          },
+          "read_only": {
+            "title": "Read Only",
+            "type": "boolean"
+          },
+          "repository_count": {
+            "title": "Repository Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mode",
+          "github_enabled",
+          "publishing_enabled",
+          "read_only",
+          "allowlist_configured",
+          "allowed_repositories",
+          "repository_count",
+          "installations"
+        ],
+        "title": "GitHubStatusResponse",
+        "type": "object"
+      },
+      "GitHubSyncResponse": {
+        "properties": {
+          "diagnostics": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Diagnostics",
+            "type": "array"
+          },
+          "installations_added": {
+            "title": "Installations Added",
+            "type": "integer"
+          },
+          "installations_seen": {
+            "title": "Installations Seen",
+            "type": "integer"
+          },
+          "installations_updated": {
+            "title": "Installations Updated",
+            "type": "integer"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "repositories_added": {
+            "title": "Repositories Added",
+            "type": "integer"
+          },
+          "repositories_seen": {
+            "title": "Repositories Seen",
+            "type": "integer"
+          },
+          "repositories_updated": {
+            "title": "Repositories Updated",
+            "type": "integer"
+          },
+          "skipped_cross_workspace": {
+            "title": "Skipped Cross Workspace",
+            "type": "integer"
+          },
+          "skipped_not_allowed": {
+            "title": "Skipped Not Allowed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mode",
+          "installations_seen",
+          "installations_added",
+          "installations_updated",
+          "repositories_seen",
+          "repositories_added",
+          "repositories_updated",
+          "skipped_not_allowed",
+          "skipped_cross_workspace"
+        ],
+        "title": "GitHubSyncResponse",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -858,6 +1001,10 @@
             "title": "Demo Mode",
             "type": "boolean"
           },
+          "github_mode": {
+            "title": "Github Mode",
+            "type": "string"
+          },
           "user": {
             "$ref": "#/components/schemas/UserOut"
           },
@@ -875,6 +1022,7 @@
           "workspaces",
           "csrf_token",
           "demo_mode",
+          "github_mode",
           "capabilities"
         ],
         "title": "LoginResponse",
@@ -916,6 +1064,10 @@
             "title": "Demo Mode",
             "type": "boolean"
           },
+          "github_mode": {
+            "title": "Github Mode",
+            "type": "string"
+          },
           "user": {
             "$ref": "#/components/schemas/UserOut"
           },
@@ -933,6 +1085,7 @@
           "workspaces",
           "csrf_token",
           "demo_mode",
+          "github_mode",
           "capabilities"
         ],
         "title": "MeResponse",
@@ -2905,6 +3058,48 @@
         ]
       }
     },
+    "/api/v1/github/status": {
+      "get": {
+        "operationId": "github_status_api_v1_github_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Github Status",
+        "tags": [
+          "github"
+        ]
+      }
+    },
+    "/api/v1/github/sync": {
+      "post": {
+        "operationId": "sync_github_app_api_v1_github_sync_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubSyncResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sync Github App",
+        "tags": [
+          "github"
+        ]
+      }
+    },
     "/api/v1/me": {
       "get": {
         "operationId": "me_api_v1_me_get",
@@ -3365,6 +3560,16 @@
             "schema": {
               "format": "uuid",
               "title": "Repository Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "default": "open",
+              "title": "State",
               "type": "string"
             }
           }

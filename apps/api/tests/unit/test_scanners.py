@@ -369,3 +369,46 @@ def test_scratch_cleanup_after_run(tmp_path: Path) -> None:
     assert removed == 1
     assert not old.exists()
     assert json.dumps({"ok": True})
+
+
+def test_go_language_detection_and_partial_coverage_gate() -> None:
+    import yaml
+
+    from reviewlens.review.diffparse import detect_language
+    from reviewlens.review.gate import evaluate_gate
+    from reviewlens.review.snapshot import Snapshot
+    from reviewlens.scanners.external import SemgrepAdapter
+
+    assert detect_language("cmd/server/main.go") == "go"
+    adapter = SemgrepAdapter()
+    assert set(adapter.applicable(["cmd/server/main.go", "main.py"])) == {
+        "cmd/server/main.go",
+        "main.py",
+    }
+
+    rules_path = Path(__file__).resolve().parents[2].parent / "scanner" / "rules" / "semgrep.yml"
+    rules = yaml.safe_load(rules_path.read_text(encoding="utf-8"))["rules"]
+    go_rule_ids = {rule["id"] for rule in rules if "go" in rule.get("languages", [])}
+    assert {"go.insecure-tls-skip-verify", "go.default-http-client-no-timeout", "go.weak-hash"} <= go_rule_ids
+
+    snapshot = Snapshot(files={"main.go": "package main"}, languages={"go": 1})
+    missing = evaluate_gate(
+        policy=default_policy(),
+        run_status="completed",
+        snapshot=snapshot,
+        scanner_runs=[{"adapter": "secrets_builtin", "status": "completed"}],
+        findings=[],
+    )
+    assert missing.state.value == "inconclusive"
+    assert "missing_required_scanner:semgrep" in missing.reason
+    complete = evaluate_gate(
+        policy=default_policy(),
+        run_status="completed",
+        snapshot=snapshot,
+        scanner_runs=[
+            {"adapter": "secrets_builtin", "status": "completed"},
+            {"adapter": "semgrep", "status": "completed"},
+        ],
+        findings=[],
+    )
+    assert complete.state.value == "pass"

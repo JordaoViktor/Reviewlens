@@ -157,6 +157,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/github/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Github Status */
+        get: operations["github_status_api_v1_github_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/github/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sync Github App */
+        post: operations["sync_github_app_api_v1_github_sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -591,7 +625,7 @@ export interface components {
             /** Id */
             id: string;
             /** Languages */
-            languages?: ("python" | "javascript" | "typescript")[];
+            languages?: ("python" | "javascript" | "typescript" | "go")[];
             /** Message */
             message: string;
             /** Pattern */
@@ -825,6 +859,59 @@ export interface components {
              */
             updated_at: string;
         };
+        /** GitHubInstallationOut */
+        GitHubInstallationOut: {
+            /** Account Login */
+            account_login: string;
+            /** Github Installation Id */
+            github_installation_id: number;
+            /** Repository Count */
+            repository_count: number;
+            /** State */
+            state: string;
+        };
+        /** GitHubStatusResponse */
+        GitHubStatusResponse: {
+            /** Allowed Repositories */
+            allowed_repositories: string[];
+            /** Allowlist Configured */
+            allowlist_configured: boolean;
+            /** Github Enabled */
+            github_enabled: boolean;
+            /** Installations */
+            installations: components["schemas"]["GitHubInstallationOut"][];
+            /** Mode */
+            mode: string;
+            /** Publishing Enabled */
+            publishing_enabled: boolean;
+            /** Read Only */
+            read_only: boolean;
+            /** Repository Count */
+            repository_count: number;
+        };
+        /** GitHubSyncResponse */
+        GitHubSyncResponse: {
+            /** Diagnostics */
+            diagnostics?: string[];
+            /** Installations Added */
+            installations_added: number;
+            /** Installations Seen */
+            installations_seen: number;
+            /** Installations Updated */
+            installations_updated: number;
+            /** Mode */
+            mode: string;
+            /** Repositories Added */
+            repositories_added: number;
+            /** Repositories Seen */
+            repositories_seen: number;
+            /** Repositories Updated */
+            repositories_updated: number;
+            /** Skipped Cross Workspace */
+            skipped_cross_workspace: number;
+            /** Skipped Not Allowed */
+            skipped_not_allowed: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -860,6 +947,8 @@ export interface components {
             csrf_token: string | null;
             /** Demo Mode */
             demo_mode: boolean;
+            /** Github Mode */
+            github_mode: string;
             user: components["schemas"]["UserOut"];
             /** Workspaces */
             workspaces: components["schemas"]["WorkspaceOut"][];
@@ -876,6 +965,8 @@ export interface components {
             csrf_token: string | null;
             /** Demo Mode */
             demo_mode: boolean;
+            /** Github Mode */
+            github_mode: string;
             user: components["schemas"]["UserOut"];
             /** Workspaces */
             workspaces: components["schemas"]["WorkspaceOut"][];
@@ -1728,6 +1819,46 @@ export interface operations {
             };
         };
     };
+    github_status_api_v1_github_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubStatusResponse"];
+                };
+            };
+        };
+    };
+    sync_github_app_api_v1_github_sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubSyncResponse"];
+                };
+            };
+        };
+    };
     me_api_v1_me_get: {
         parameters: {
             query?: never;
@@ -1988,7 +2119,9 @@ export interface operations {
     };
     sync_repository_api_v1_repositories__repository_id__sync_post: {
         parameters: {
-            query?: never;
+            query?: {
+                state?: string;
+            };
             header?: never;
             path: {
                 repository_id: string;

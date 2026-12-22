@@ -211,6 +211,8 @@ def detect_language(path: str) -> str:
         return "javascript"
     if lower.endswith((".ts", ".tsx")):
         return "typescript"
+    if lower.endswith(".go"):
+        return "go"
     return "other"
 
 

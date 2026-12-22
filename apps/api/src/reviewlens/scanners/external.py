@@ -390,7 +390,7 @@ class SemgrepAdapter:
         return self._binary() is not None
 
     def applicable(self, files: list[str]) -> list[str]:
-        return [f for f in files if detect_language(f) in {"python", "javascript", "typescript"}]
+        return [f for f in files if detect_language(f) in {"python", "javascript", "typescript", "go"}]
 
     async def analyze(self, ctx: ScannerContext) -> AdapterOutput:
         binary = self._binary()

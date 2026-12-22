@@ -108,6 +108,12 @@ class GitHubClientProtocol(Protocol):
 
     async def get_installation(self, installation_id: int) -> dict[str, Any]: ...
 
+    async def list_installations(self) -> list[dict[str, Any]]: ...
+
+    async def list_installation_repositories(
+        self, installation_id: int
+    ) -> tuple[list[dict[str, Any]], bool]: ...
+
 
 class GitHubAppClient:
     def __init__(
@@ -464,37 +470,48 @@ class GitHubAppClient:
     async def list_pull_requests(
         self, installation_id: int, repo_slug: str, *, state: str = "open"
     ) -> list[PullRequestData]:
-        response = await self._request(
-            "GET",
-            f"/repos/{repo_slug}/pulls",
-            installation_id=installation_id,
-            params={"state": state, "per_page": 100, "page": 1},
-        )
-        if response.status_code != 200:
-            raise GitHubError(f"list_pulls failed: {response.status_code}")
-        data = response.json()
         results: list[PullRequestData] = []
-        for item in data if isinstance(data, list) else []:
-            if not isinstance(item, dict):
-                continue
-            user = item.get("user") or {}
-            head = item.get("head") or {}
-            base = item.get("base") or {}
-            results.append(
-                PullRequestData(
-                    number=int(item.get("number", 0)),
-                    title=str(item.get("title", ""))[:300],
-                    author=str(user.get("login", ""))[:120],
-                    branch=str(head.get("ref", ""))[:200],
-                    base_sha=str(base.get("sha", "")),
-                    head_sha=str(head.get("sha", "")),
-                    state=str(item.get("state", "open")).lower(),
-                    is_draft=bool(item.get("draft", False)),
-                    merged=bool(item.get("merged", False)),
-                    repository_slug=repo_slug,
-                    installation_id=installation_id,
-                )
+        seen: set[int] = set()
+        per_page = 100
+        for page in range(1, 11):
+            response = await self._request(
+                "GET",
+                f"/repos/{repo_slug}/pulls",
+                installation_id=installation_id,
+                params={"state": state, "per_page": per_page, "page": page},
             )
+            if response.status_code != 200:
+                raise GitHubError(f"list_pulls failed: {response.status_code}")
+            data = response.json()
+            if not isinstance(data, list):
+                break
+            for item in data:
+                if not isinstance(item, dict):
+                    continue
+                number = int(item.get("number", 0))
+                if number in seen:
+                    continue
+                seen.add(number)
+                user = item.get("user") or {}
+                head = item.get("head") or {}
+                base = item.get("base") or {}
+                results.append(
+                    PullRequestData(
+                        number=number,
+                        title=str(item.get("title", ""))[:300],
+                        author=str(user.get("login", ""))[:120],
+                        branch=str(head.get("ref", ""))[:200],
+                        base_sha=str(base.get("sha", "")),
+                        head_sha=str(head.get("sha", "")),
+                        state=str(item.get("state", "open")).lower(),
+                        is_draft=bool(item.get("draft", False)),
+                        merged=bool(item.get("merged", False)),
+                        repository_slug=repo_slug,
+                        installation_id=installation_id,
+                    )
+                )
+            if len(data) < per_page:
+                break
         return results
 
     async def get_installation(self, installation_id: int) -> dict[str, Any]:
@@ -505,6 +522,77 @@ class GitHubAppClient:
             raise GitHubPermissionError("installation_unavailable")
         data = response.json()
         return data if isinstance(data, dict) else {}
+
+    async def list_installations(self) -> list[dict[str, Any]]:
+        results: list[dict[str, Any]] = []
+        seen: set[int] = set()
+        for page in range(1, 6):
+            response = await self._request(
+                "GET",
+                "/app/installations",
+                app_auth=True,
+                params={"per_page": 100, "page": page},
+            )
+            if response.status_code != 200:
+                raise GitHubPermissionError("installations_unavailable")
+            data = response.json()
+            if not isinstance(data, list):
+                break
+            for item in data:
+                if not isinstance(item, dict):
+                    continue
+                try:
+                    installation_id = int(item.get("id", 0))
+                except (TypeError, ValueError):
+                    continue
+                if installation_id <= 0 or installation_id in seen:
+                    continue
+                seen.add(installation_id)
+                results.append(item)
+            if len(data) < 100:
+                break
+        return results
+
+    async def list_installation_repositories(
+        self, installation_id: int
+    ) -> tuple[list[dict[str, Any]], bool]:
+        repositories: list[dict[str, Any]] = []
+        seen: set[int] = set()
+        truncated = False
+        for page in range(1, 11):
+            response = await self._request(
+                "GET",
+                "/installation/repositories",
+                installation_id=installation_id,
+                params={"per_page": 100, "page": page},
+            )
+            if response.status_code != 200:
+                raise GitHubError(f"list_installation_repositories failed: {response.status_code}")
+            data = response.json()
+            if not isinstance(data, dict):
+                raise GitHubError("malformed installation repository list")
+            batch = data.get("repositories")
+            if not isinstance(batch, list):
+                batch = []
+            for item in batch:
+                if not isinstance(item, dict):
+                    continue
+                try:
+                    repository_id = int(item.get("id", 0))
+                except (TypeError, ValueError):
+                    continue
+                if repository_id <= 0 or repository_id in seen:
+                    continue
+                seen.add(repository_id)
+                repositories.append(item)
+            total_count = int(data.get("total_count", len(repositories)) or 0)
+            if len(batch) < 100:
+                if total_count > len(repositories):
+                    truncated = True
+                break
+            if page == 10:
+                truncated = True
+        return repositories, truncated
 
 
 def _file_entry(
@@ -549,6 +637,9 @@ class FakeGitHubClient:
         self.next_create_error: str | None = None
         self.installation_valid = True
         self.installations: dict[int, dict[str, Any]] = {}
+        self.app_installations: list[dict[str, Any]] = []
+        self.installation_repositories: dict[int, list[dict[str, Any]]] = {}
+        self.installation_repositories_truncated = False
         self.get_pr_calls = 0
 
     def add_pull_request(
@@ -727,6 +818,23 @@ class FakeGitHubClient:
             installation_id, {"id": installation_id, "suspended_at": None}
         )
 
+    async def list_installations(self) -> list[dict[str, Any]]:
+        if not self.installation_valid:
+            raise GitHubPermissionError("installations_unavailable")
+        if self.app_installations:
+            return list(self.app_installations)
+        return [
+            {"id": installation_id, **self.installations.get(installation_id, {})}
+            for installation_id in sorted(self.installations)
+        ]
+
+    async def list_installation_repositories(
+        self, installation_id: int
+    ) -> tuple[list[dict[str, Any]], bool]:
+        if not self.installation_valid:
+            raise GitHubPermissionError("installation_unavailable")
+        return list(self.installation_repositories.get(installation_id, [])), self.installation_repositories_truncated
+
 
 async def fetch_pr_snapshot(
     client: GitHubClientProtocol,
@@ -847,6 +955,13 @@ async def fetch_pr_snapshot(
         },
     )
     return result
+
+
+def github_repo_allowed(settings: Settings, slug: str) -> bool:
+    allowlist = settings.github_allowlist
+    if not allowlist:
+        return True
+    return slug.strip().lower() in allowlist
 
 
 def load_github_client(settings: Settings) -> GitHubClientProtocol:

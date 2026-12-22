@@ -8,6 +8,7 @@ export const MeSchema = z.object({
   ),
   csrf_token: z.string().nullable(),
   demo_mode: z.boolean(),
+  github_mode: z.string().default("local"),
   capabilities: z.object({
     can_review: z.boolean(),
     can_publish: z.boolean(),
@@ -417,3 +418,22 @@ export const DemoImportResponseSchema = z.object({
   changed_files: z.number(),
   warnings: z.array(z.string()),
 });
+
+export const GitHubStatusSchema = z.object({
+  mode: z.string(),
+  github_enabled: z.boolean(),
+  publishing_enabled: z.boolean(),
+  read_only: z.boolean(),
+  allowlist_configured: z.boolean(),
+  allowed_repositories: z.array(z.string()),
+  repository_count: z.number(),
+  installations: z.array(
+    z.object({
+      github_installation_id: z.number(),
+      account_login: z.string(),
+      state: z.string(),
+      repository_count: z.number(),
+    }),
+  ),
+});
+export type GitHubStatus = z.infer<typeof GitHubStatusSchema>;

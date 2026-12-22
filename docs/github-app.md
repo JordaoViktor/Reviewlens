@@ -1,5 +1,15 @@
 # GitHub App integration
 
+## Modes
+
+`DEMO_MODE=true` is offline fixture mode and refuses `GITHUB_ENABLED=true`. With `GITHUB_ENABLED=true`
+and `PUBLISHING_ENABLED=false` the platform runs in read-only GitHub mode; `PUBLISHING_ENABLED=true`
+requires `GITHUB_ENABLED=true` and enables the human-approved COMMENT path. The resolved mode is exposed
+in `/api/v1/me`, `/readyz` and `/api/v1/github/status`.
+
+`GITHUB_ALLOWED_REPOSITORIES` accepts a JSON list or comma-separated `owner/name` values and is enforced
+on webhook ingress, repository sync, review requests and App discovery sync.
+
 ## Permissions
 
 Minimum read permissions: metadata, contents, pull requests. Add pull requests write only when
@@ -53,6 +63,15 @@ publication transactionally, then posts a `COMMENT` review with `commit_id` and 
 anchors. Findings that cannot be anchored go to the summary. A network timeout after POST is reconciled
 by a unique marker; unresolved outcomes are marked `unknown`. No approval, request-changes event or
 merge is ever created.
+
+## Discovery and allowlist
+
+`POST /api/v1/github/sync` (workspace owner) discovers App installations and their selected
+repositories, associating them only inside the caller's workspace. Associations owned by another
+workspace are never reassigned. `POST /api/v1/repositories/{id}/sync?state=open|closed|all` imports or
+updates PR metadata using exact base/head SHAs; reviews use the existing review-request flow and remain
+read-only while `PUBLISHING_ENABLED=false`. See
+`docs/engineering-lab/RUNBOOK-github-read-only.md`.
 
 ## Local stub verification
 

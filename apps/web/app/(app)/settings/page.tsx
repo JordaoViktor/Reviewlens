@@ -256,6 +256,11 @@ export default function SettingsPage() {
     queryFn: () => api.getRepositories({ limit: 100 }),
   });
   const analyticsQuery = useQuery({ queryKey: ["analytics"], queryFn: api.getAnalytics });
+  const githubStatusQuery = useQuery({
+    queryKey: ["github-status"],
+    queryFn: api.getGitHubStatus,
+    retry: false,
+  });
   const repos = reposQuery.data?.items ?? [];
   const activeRepoId = selectedRepoIdState || repos[0]?.id || "";
   const selectedRepo = repos.find((repo) => repo.id === activeRepoId);
@@ -389,6 +394,58 @@ export default function SettingsPage() {
             />
           </div>
         ) : null}
+      </Card>
+
+      <Card>
+        <CardHeader
+          title="GitHub integration"
+          description="Resolved mode, selected repository allowlist and installation diagnostics (no secrets)."
+        />
+        <div className="space-y-3 p-5 text-sm">
+          {githubStatusQuery.isLoading ? <Skeleton className="h-20" /> : null}
+          {githubStatusQuery.isError ? (
+            <ErrorBanner error={githubStatusQuery.error} onRetry={() => githubStatusQuery.refetch()} />
+          ) : null}
+          {githubStatusQuery.data ? (
+            <>
+              <div className="flex flex-wrap gap-2">
+                <span className="rounded border border-slate-300 bg-slate-100 px-2 py-0.5 font-mono text-xs">
+                  {githubStatusQuery.data.mode}
+                </span>
+                <span className="text-slate-700">
+                  {githubStatusQuery.data.read_only
+                    ? "Read-only: no publication path"
+                    : githubStatusQuery.data.publishing_enabled
+                      ? "Publishing enabled"
+                      : "GitHub disabled or local fixture mode"}
+                </span>
+              </div>
+              <p className="text-slate-600">
+                Allowlist:{" "}
+                {githubStatusQuery.data.allowlist_configured
+                  ? githubStatusQuery.data.allowed_repositories.join(", ")
+                  : "not configured (all selected installation repositories)"}
+              </p>
+              <div className="text-slate-600">
+                GitHub repositories in workspace: {githubStatusQuery.data.repository_count}
+                {githubStatusQuery.data.installations.length > 0 ? (
+                  <ul className="mt-2 list-disc space-y-1 pl-5">
+                    {githubStatusQuery.data.installations.map((installation) => (
+                      <li key={installation.github_installation_id}>
+                        {installation.account_login || "installation"}{" "}
+                        <span className="font-mono text-xs">#{installation.github_installation_id}</span> ·{" "}
+                        {installation.state} · {installation.repository_count} repositor
+                        {installation.repository_count === 1 ? "y" : "ies"}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <span> · no installations associated</span>
+                )}
+              </div>
+            </>
+          ) : null}
+        </div>
       </Card>
 
       <Card>

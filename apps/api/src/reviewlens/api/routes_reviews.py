@@ -37,6 +37,7 @@ from reviewlens.domain.enums import ACTIVE_RUN_STATUSES, FindingDecision, RunSta
 from reviewlens.infrastructure import models
 from reviewlens.infrastructure.artifacts import ArtifactStore
 from reviewlens.infrastructure.db import affected_rows
+from reviewlens.infrastructure.github import github_repo_allowed
 from reviewlens.infrastructure.ratelimit import limiter
 from reviewlens.review.snapshot import Snapshot
 
@@ -144,6 +145,12 @@ async def request_review(
     elif repo.source == "github":
         if not settings.github_enabled:
             raise APIError(409, "github_disabled", "GitHub integration is disabled.")
+        if not github_repo_allowed(settings, repo.slug):
+            raise APIError(
+                403,
+                "repository_not_allowed",
+                "Repository is not in the configured GitHub allowlist.",
+            )
         source = "github"
         input_ref = {
             "kind": "github",

@@ -35,6 +35,7 @@ class MeResponse(BaseModel):
     workspaces: list[WorkspaceOut]
     csrf_token: str | None
     demo_mode: bool
+    github_mode: str
     capabilities: dict[str, bool]
 
 
@@ -108,6 +109,37 @@ class SyncResponse(BaseModel):
     updated: int
     skipped: int
     message: str
+
+
+class GitHubInstallationOut(BaseModel):
+    github_installation_id: int
+    account_login: str
+    state: str
+    repository_count: int
+
+
+class GitHubStatusResponse(BaseModel):
+    mode: str
+    github_enabled: bool
+    publishing_enabled: bool
+    read_only: bool
+    allowlist_configured: bool
+    allowed_repositories: list[str]
+    repository_count: int
+    installations: list[GitHubInstallationOut]
+
+
+class GitHubSyncResponse(BaseModel):
+    mode: str
+    installations_seen: int
+    installations_added: int
+    installations_updated: int
+    repositories_seen: int
+    repositories_added: int
+    repositories_updated: int
+    skipped_not_allowed: int
+    skipped_cross_workspace: int
+    diagnostics: list[str] = Field(default_factory=list)
 
 
 class DemoFileInput(StrictModel):
@@ -386,7 +418,7 @@ class PublicationListResponse(BaseModel):
     items: list[PublicationOut]
 
 
-def _default_languages() -> list[Literal["python", "javascript", "typescript"]]:
+def _default_languages() -> list[Literal["python", "javascript", "typescript", "go"]]:
     return ["python"]
 
 
@@ -396,8 +428,8 @@ class CustomRuleInput(StrictModel):
     message: str = Field(min_length=3, max_length=300)
     title: str = Field(default="Custom policy rule", max_length=120)
     suggestion: str = Field(default="", max_length=300)
-    languages: list[Literal["python", "javascript", "typescript"]] = Field(
-        default_factory=_default_languages, max_length=3
+    languages: list[Literal["python", "javascript", "typescript", "go"]] = Field(
+        default_factory=_default_languages, max_length=4
     )
     category: Literal["security", "reliability", "performance", "quality", "testing", "style"] = (
         "quality"
@@ -453,7 +485,7 @@ class PolicyPatch(StrictModel):
     def valid_required(cls, value: dict[str, list[str]] | None) -> dict[str, list[str]] | None:
         if value is None:
             return None
-        allowed_languages = {"python", "javascript", "typescript"}
+        allowed_languages = {"python", "javascript", "typescript", "go"}
         allowed_adapters = {
             "python_ast",
             "js_basic",

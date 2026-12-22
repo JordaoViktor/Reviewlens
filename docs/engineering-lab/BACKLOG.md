@@ -1,0 +1,82 @@
+# Phased Backlog and Dependency Map
+
+## Phase 0 — Audit and baseline
+
+- [x] Inspect README, architecture, verification, GitHub App, evaluation docs, ADRs, Makefile, Compose,
+      CI, manifests, source tree, schema, endpoints and metrics.
+- [x] Run baseline on isolated databases: bootstrap, migrations, seed, demo-review, lint, typecheck,
+      backend tests, frontend tests, E2E, fake evaluation, contract drift check.
+- [x] Record environment/tool availability and code-vs-doc drift.
+- [x] Record release/rollback checklist (`RELEASE-ROLLBACK.md`).
+
+Dependencies: local Python/Node/PostgreSQL toolchain only.
+
+## Phase 1 — Real GitHub read-only integration
+
+- [x] Resolved mode contract (`DEMO` vs `GITHUB_READ_ONLY` vs publishing) without new required flags.
+- [x] Safe config validation (`PUBLISHING_ENABLED` requires `GITHUB_ENABLED`; demo cannot enable GitHub).
+- [x] Repository allowlist (`GITHUB_ALLOWED_REPOSITORIES`) enforced on webhook, discovery and sync.
+- [x] GitHub App installation/repository discovery + owner-authenticated sync endpoint.
+- [x] Read-only PR import/update through existing repository sync and review request flow.
+- [x] Provenance/read-only mode exposed through `/me`, `/readyz`, repository/review UI labels.
+- [x] Mock-transport tests for installation discovery, allowlist denial, cross-workspace isolation,
+      pagination, invalid HMAC, replay/duplicate/out-of-order delivery, stale head, disabled installation,
+      expired/refreshed token and rate limits.
+- [x] Go scanner coverage check: document partial coverage and safe unavailable reporting; no untrusted
+      build scripts or dependency installation.
+- [ ] Owner GitHub App registration, selected-repo installation and HTTPS webhook tunnel.
+- [ ] Two live read-only PR review records (GoBench + DocuMind) with evidence anchors.
+- [x] Operational runbook and diagnostics.
+
+Dependencies: Phase 0; owner provides App ID, private key path (never in chat), webhook secret, selected
+repo installation and tunnel approval. Live items are blocked until then; mock work is complete.
+
+## Phase 2 — DevOps and observability foundation
+
+- Validate Compose stack (requires Docker daemon owner action).
+- Extend profiles (`observability`, `llmops`, `mlops`), health checks, non-root, limits, networks, secrets.
+- Propagate OpenTelemetry context API → outbox → worker → scanner/LLM; validate OTLP/Jaeger, Prometheus
+  scrape, Grafana dashboards/alerts, redacted log shipping to Elasticsearch/Kibana.
+- Add missing metrics (queue depth/oldest age, retries, DB latency, LLM timeout etc.) with bounded labels.
+- Extend CI (migration check, image build validation, manifest/terraform validation when added).
+
+Dependencies: Phase 0; Docker daemon for runtime acceptance.
+
+## Phase 3 — LLMOps
+
+- Version prompt/graph/model provenance per run; instrument node timing/tokens/validation/triage.
+- Extend versioned eval fixtures (Go, sanitized real-code diffs, multilingual, injection, fabricated
+  evidence, stale anchors, scanner outages); held-out set; report limitations.
+- Local traces/eval UI; quality/latency/usage dashboard; rollback/canary config.
+
+Dependencies: Phase 1 provenance patterns; optional local Ollama for real runs.
+
+## Phase 4 — MLOps
+
+- Define `needs_extra_review` label rubric and collection; deterministic pre-review features; leakage-safe
+  splits; scikit-learn logistic baseline vs DummyClassifier; MLflow local tracking; CLI/Make targets;
+  advisory worker inference with unavailable fallback; drift/monitoring and manual promotion/rollback.
+
+Dependencies: existing review/DB/job boundaries; human labels for any real promotion.
+
+## Phase 5 — AIOps
+
+- Incident domain, bounded alert ingestion/dedupe, typed allowlisted telemetry queries, deterministic
+  anomaly baseline, schema-validated diagnostic graph, evidence IDs/timestamps, operator approval,
+  incident dashboard, controlled fault scenarios, GoBench GET load, optional PulseAPI adapter.
+
+Dependencies: Phase 2 real telemetry; PulseAPI local run for cross-project verification.
+
+## Phase 6 — Kubernetes / Nginx / Terraform
+
+- Local kind/k3d manifests or Helm chart, probes, resources, secrets, network policies; Nginx reverse
+  proxy; optional single-target Terraform study scaffold (validate only, no apply); rollout/rollback.
+
+Dependencies: container images from Phase 2; local cluster tooling.
+
+## Phase 7 — Portfolio evidence and optional publication
+
+- Owner-approved `pull requests: write` on selected repos, publish flow revalidation; reproducible
+  quickstarts, screenshots from actual runs, evidence matrix, threat model, ADRs, demo script.
+
+Dependencies: Phases 1–6; explicit owner authorization for publication.

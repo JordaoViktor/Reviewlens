@@ -56,6 +56,21 @@ export default function RepositoriesPage() {
     onError: (err) => setError(err),
   });
 
+  const syncGithubMutation = useMutation({
+    mutationFn: () => api.syncGitHubApp(),
+    onSuccess: (result) => {
+      setMessage(
+        `GitHub App sync (${result.mode}): ${result.installations_added} installation(s) added, ` +
+          `${result.repositories_added} repository(ies) added, ${result.skipped_not_allowed} skipped by allowlist, ` +
+          `${result.skipped_cross_workspace} skipped for workspace ownership.`,
+      );
+      queryClient.invalidateQueries({ queryKey: ["repositories"] });
+      queryClient.invalidateQueries({ queryKey: ["github-status"] });
+      setError(null);
+    },
+    onError: (err) => setError(err),
+  });
+
   const disconnectMutation = useMutation({
     mutationFn: (repositoryId: string) => api.disconnectRepository(repositoryId),
     onSuccess: () => {
@@ -125,14 +140,28 @@ export default function RepositoriesPage() {
   const isOwner = Boolean(me?.capabilities.can_manage_policy);
   const canManage = Boolean(me?.capabilities.can_review);
   const demoMode = Boolean(me?.demo_mode);
+  const githubMode = me?.github_mode ?? "local";
+  const canPublish = githubMode === "github_publish";
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-950">Repositories</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Connected repositories, policy revisions and connection health.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-slate-950">Repositories</h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Connected repositories, policy revisions and connection health.
+          </p>
+        </div>
+        {!demoMode && isOwner && githubMode !== "local" ? (
+          <Button
+            variant="secondary"
+            onClick={() => syncGithubMutation.mutate()}
+            loading={syncGithubMutation.isPending}
+          >
+            <RefreshCw aria-hidden="true" className="size-4" />
+            Sync GitHub App
+          </Button>
+        ) : null}
       </div>
       {error ? <ErrorBanner error={error} onRetry={() => setError(null)} /> : null}
       {message ? (
@@ -269,7 +298,8 @@ export default function RepositoriesPage() {
                 <input
                   type="checkbox"
                   checked={Boolean(repo.settings.publish_enabled)}
-                  disabled={!canManage || settingsMutation.isPending}
+                  disabled={!canManage || !canPublish || settingsMutation.isPending}
+                  title={canPublish ? undefined : "Publishing is disabled in the current GitHub mode."}
                   onChange={(event) =>
                     settingsMutation.mutate({
                       repositoryId: repo.id,

@@ -13,6 +13,7 @@ DEFAULT_POLICY: dict[str, object] = {
         "python": ["python_ast", "secrets_builtin"],
         "javascript": ["js_basic", "secrets_builtin"],
         "typescript": ["js_basic", "secrets_builtin"],
+        "go": ["semgrep", "secrets_builtin"],
     },
     "blocking_severities": ["critical", "high"],
     "blocking_rule_ids": [],

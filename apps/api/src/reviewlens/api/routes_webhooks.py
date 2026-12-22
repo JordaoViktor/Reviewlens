@@ -18,6 +18,7 @@ from reviewlens.api.errors import APIError
 from reviewlens.api.schemas import WebhookResponse
 from reviewlens.application.services import add_audit, create_review_run
 from reviewlens.infrastructure import models
+from reviewlens.infrastructure.github import github_repo_allowed
 from reviewlens.infrastructure.ratelimit import limiter
 from reviewlens.infrastructure.telemetry import WEBHOOK_EVENTS
 
@@ -403,6 +404,19 @@ async def github_webhook(
         "repository_id": str(repo_pr.id),
         "action": action[:40],
     }
+    if event == "pull_request" and not github_repo_allowed(settings, repo_pr.slug):
+        delivery.state = "rejected"
+        delivery.metadata_json = {**base_metadata, "reason": "repository_not_allowed"}
+        add_audit(
+            session,
+            workspace_id=installation.workspace_id,
+            action="webhook.rejected",
+            actor_type="webhook",
+            metadata={"reason": "repository_not_allowed"},
+        )
+        await session.commit()
+        WEBHOOK_EVENTS.labels(label, "rejected").inc()
+        raise APIError(403, "repository_not_allowed", "Repository is not in the configured allowlist.")
     if installation.state != "verified":
         delivery.state = "rejected"
         delivery.metadata_json = {**base_metadata, "reason": "installation_not_verified"}
