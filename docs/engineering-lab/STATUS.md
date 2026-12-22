@@ -55,8 +55,9 @@ Updated 2026-12-22.
 - v2 dataset with 19 cases (Go, pt-BR, sanitized realism, injection/fabricated-evidence/stale-anchor,
   large/degraded context) + preserved v1; evaluation reports per split/locale/failure mode/token/cost.
 - Evaluation API/UI supports owner-triggered fake runs, per-case inspection and run comparison.
-- Verification: 140 backend tests, 16 frontend tests, 3 E2E, migration cycle through new head, fake
-  v1/v2 prompt runs invariants passed, unavailable Ollama skipped gracefully.
+- Verification: 140+ backend tests, 16 frontend tests, 3 E2E, migration cycle through new head, fake
+  v1/v2 prompt runs invariants passed, unavailable Ollama skipped gracefully; Compose rebuild validated
+  the eval API/UI path and review provenance fields after fixing container evals-root resolution.
 
 ## Em andamento / next concrete step
 

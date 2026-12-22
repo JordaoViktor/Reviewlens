@@ -14,6 +14,7 @@ from reviewlens.config import Settings, get_settings
 from reviewlens.evaluation.runner import (
     DATASET_VERSION,
     evaluate_dataset,
+    resolve_evals_root,
     write_report,
 )
 from reviewlens.evaluation.store import store_evaluation
@@ -83,7 +84,7 @@ async def _main_async(args: argparse.Namespace) -> int:
         prompt_version=args.prompt_version,
         max_cases=args.cases,
     )
-    results_dir = Path(args.results_dir or (Path(__file__).resolve().parents[5] / "evals" / "results"))
+    results_dir = Path(args.results_dir or (resolve_evals_root() / "results"))
     if not results_dir.is_absolute():
         results_dir = Path.cwd() / results_dir
     path = write_report(report, results_dir)

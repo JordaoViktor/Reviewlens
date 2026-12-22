@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import statistics
 import tempfile
 import time
@@ -48,6 +49,23 @@ class CaseResult:
     secret_leak: bool = False
     ai_latency_ms: float = 0.0
     repositories: list[str] = field(default_factory=list)
+
+
+def resolve_evals_root(explicit: Path | None = None) -> Path:
+    if explicit is not None:
+        return explicit
+    candidates: list[Path] = []
+    env_dir = os.environ.get("REVIEWLENS_EVALS_DIR", "").strip()
+    if env_dir:
+        candidates.append(Path(env_dir))
+    module_path = Path(__file__).resolve()
+    for parent in module_path.parents:
+        candidates.append(parent / "evals")
+    candidates.append(Path.cwd() / "evals")
+    for candidate in candidates:
+        if (candidate / "fixtures").is_dir() and (candidate / "labels").is_dir():
+            return candidate
+    return Path.cwd() / "evals"
 
 
 def _load_case(case_dir: Path) -> tuple[dict[str, Any], dict[str, str], dict[str, str], str]:
@@ -397,7 +415,7 @@ async def evaluate_dataset(
     evals_root: Path | None = None,
     max_cases: int | None = None,
 ) -> dict[str, Any]:
-    root = evals_root or Path(__file__).resolve().parents[5] / "evals"
+    root = resolve_evals_root(evals_root)
     if not root.exists():
         root = Path.cwd() / "evals"
     fixtures_root = root / "fixtures" / dataset_version / "cases"

@@ -173,6 +173,16 @@ Phase 3 implementation evidence:
 - Owners can run synthetic evaluation from API/UI, inspect per-case outputs, and compare prompt/dataset/
   provider runs; UI shows prompt hash, graph version, failure modes, split/locale metrics and cost.
 
+Docker/Compose runtime follow-up (stack rebuilt with Phase 3):
+- Found and fixed container path bug: `evaluate_dataset` assumed host directory depth and API image did
+  not include `evals/`. Added robust `resolve_evals_root` candidates + `REVIEWLENS_EVALS_DIR` support
+  and `COPY evals ./evals` in `apps/api/Dockerfile`.
+- Rebuilt Compose stack; `POST /api/v1/evaluations/run` (v2, prompt v2) returned 201 with 19 stored
+  cases, prompt hash, graph version, triage policy, token/cost/failure-mode fields; list hid cases and
+  detail returned all 19 case outputs. Review request returned new AgentRun provenance fields
+  (prompt version/hash, input/output tokens, schema/validation counts).
+- All 15 Compose services healthy after rebuild (migration `9b2f4c7e1a10` applied).
+
 Limitations / pending:
 - Real local Ollama prompt comparison requires starting Ollama and pulling a model; not run to avoid
   unrequested downloads. Fake provider does not read prompts, so v1/v2 fake metrics are identical.

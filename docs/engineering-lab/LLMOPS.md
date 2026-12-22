@@ -67,6 +67,14 @@ API/UI:
 - Ollama comparisons remain CLI-driven (`--provider ollama --store`) because local inference can be
   slow; results then appear in the same UI for comparison.
 
+## Docker/Compose verification
+
+The stack was rebuilt with Phase 3 and `POST /api/v1/evaluations/run` was exercised against the running
+API: 19 v2 cases stored, prompt hash/graph/triage/token/cost/failure-mode shown, list/detail endpoints
+behaved as designed, and a review request persisted the new AgentRun provenance fields. The API image
+now copies `evals/` and resolves it via `REVIEWLENS_EVALS_DIR`/ancestor candidates so in-container
+evaluation works without host path assumptions.
+
 ## Measured local results (2026-12-22)
 
 Dataset v2 (19 cases, digest `521f836c3047`, prompt v1 vs v2, fake provider):

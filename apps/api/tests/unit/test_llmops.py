@@ -196,3 +196,11 @@ def test_prompt_canary_selection_is_deterministic_and_rollback_safe(tmp_path: Pa
     assert select_prompt_version(off, "run-1") == "v1"
     full = _settings(tmp_path, llm_prompt_version="v1", llm_prompt_canary_version="v2", llm_prompt_canary_percent=100)
     assert select_prompt_version(full, "run-1") == "v2"
+
+
+def test_evals_root_resolution_is_robust() -> None:
+    from reviewlens.evaluation.runner import resolve_evals_root
+
+    root = resolve_evals_root()
+    assert (root / "fixtures" / "v2" / "cases" / "go_security_bad").is_dir()
+    assert (root / "labels" / "v2" / "go_security_bad.json").is_file()

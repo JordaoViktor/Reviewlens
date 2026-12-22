@@ -14,6 +14,7 @@ COPY --from=uv /uv /uvx /usr/local/bin/
 COPY apps/api/pyproject.toml apps/api/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY apps/api/src ./src
+COPY evals ./evals
 COPY apps/api/migrations ./migrations
 COPY apps/api/alembic.ini ./
 RUN uv sync --frozen --no-dev && mkdir -p /var/log/reviewlens && chown -R app:app /app /var/log/reviewlens
