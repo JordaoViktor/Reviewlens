@@ -90,7 +90,10 @@ Dependencies: container images from Phase 2; local cluster tooling.
 
 ## Phase 7 — Portfolio evidence and optional publication
 
-- Owner-approved `pull requests: write` on selected repos, publish flow revalidation; reproducible
-  quickstarts, screenshots from actual runs, evidence matrix, threat model, ADRs, demo script.
+- [x] Portfolio index, reproducible quickstarts, phase evidence matrix, demo script, limitations and owner publication checklist.
+- [x] Real local-stack screenshots captured for review/evaluations/incidents plus existing observability screenshots.
+- [x] Draft PR/portfolio summary prepared with honest unverified/live-blocked items.
+- [ ] External publication / GitHub live publishing on selected repos: requires explicit owner approval; not executed.
+- [ ] Optional live GitHub read-only records, Ollama model comparison, live Alertmanager Compose ingestion (owner/runtime prerequisites).
 
 Dependencies: Phases 1–6; explicit owner authorization for publication.

@@ -27,7 +27,7 @@ replacing existing components or creating competing services.
 | 4 | MLOps | End-to-end dataset/train/eval/track/advisory inference/monitor/rollback | Code/tests/local MLflow complete; advisory inference verified; production labels pending |
 | 5 | AIOps | Three controlled local incidents with evidence-based diagnoses | Code/tests/replay evaluation complete; live Alertmanager ingestion pending runtime rerun |
 | 6 | Kubernetes/Nginx/Terraform | Local cluster rollout/rollback, Terraform validate without cloud spend | Complete locally (kind + kustomize + Nginx + Terraform study; no cloud) |
-| 7 | Portfolio evidence | Reproducible quickstarts, screenshots, evidence matrix | Not started |
+| 7 | Portfolio evidence | Reproducible quickstarts, screenshots, evidence matrix | Ready locally; external publication awaits explicit owner approval |
 
 ## Phase 1 design decisions (recorded before implementation)
 

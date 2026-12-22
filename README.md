@@ -252,6 +252,12 @@ See `docs/threat-model.md` and `SECURITY.md`.
 - ReviewLens does not prove the absence of vulnerabilities, does not replace human review, and does not
   auto-approve or merge.
 
+## Portfolio and evidence
+
+See `docs/portfolio/README.md` for the phase index, reproducible quickstarts, evidence matrix, demo
+script and owner publication checklist. Screenshots under `docs/screenshots/` were captured from
+running local environments (Compose observability stack and local kind+Nginx UI).
+
 ## License
 
 MIT for original project code. Third-party tools, rules and model weights retain their own licenses;

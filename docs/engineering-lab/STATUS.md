@@ -11,7 +11,7 @@ Updated 2026-12-22.
 - Phase 4: **Code/config/tests/local MLflow + advisory inference complete; production labels/larger dataset pending**.
 - Phase 5: **Code/config/tests/replay evaluation complete; live Alertmanager→webhook Compose ingestion not run after environment issue**.
 - Phase 6: **Complete locally (kind, kustomize, Nginx, Terraform study target, rollout/rollback verified)**.
-- Phase 7: Not started.
+- Phase 7: **Portfolio evidence/docs/screenshots complete; external publication awaits explicit owner approval (not performed)**.
 
 ## Concluído (completed)
 
@@ -102,6 +102,15 @@ Updated 2026-12-22.
   `plan`/`apply` verified (3 local resources, no cloud provider, follow-up plan no diff).
 - New Make targets (`k8s-cluster`, `k8s-images`, `k8s-deploy`, `k8s-down`, `tf-validate`) and docs
   `docs/engineering-lab/KUBERNETES.md`.
+
+## Concluído (Phase 7)
+
+- Added `docs/portfolio/` index, reproducible quickstarts, evidence matrix, demo script and
+  publication/owner-approval checklist.
+- Captured real screenshots from running local kind+Nginx UI (review, evaluations, incidents) and
+  retained real Compose observability screenshots.
+- Updated plan/status/verification/backlog/README evidence cross-links.
+- No external publication, comment, paid service or unapproved action executed.
 
 ## Em andamento / next concrete step
 

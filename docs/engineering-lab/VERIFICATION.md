@@ -265,3 +265,12 @@ Jaeger telemetry collection (configs/adapter code tested with mocks/replay; no f
 
 No cloud infrastructure, public exposure, registry push or paid resource was created. Local kind cluster
 and Terraform study namespace remain running locally for inspection.
+
+## Phase 7 verification
+
+| Check | Result |
+|---|---|
+| Portfolio docs | `docs/portfolio/README.md`, `QUICKSTARTS.md`, `EVIDENCE-MATRIX.md`, `DEMO-SCRIPT.md`, `PUBLICATION.md` created from actual phase commands/results |
+| Real screenshots | Captured from running local kind+Nginx UI (`portfolio-review.png`, `portfolio-evaluations.png`, `portfolio-incidents.png`) plus prior Compose observability stack screenshots (`observability-*.png`); no invented dashboards |
+| UI data seeded for screenshots | Owner login via Nginx; v2 fake evaluation run (201, stored); Alertmanager webhook incident ingested and analyzed (missing telemetry markers shown, approval pending) |
+| External publication | Not performed; `PUBLICATION.md` checklist and draft PR summary prepared for owner review/approval |
