@@ -53,6 +53,26 @@ PUBLISHING_ENABLED=false
    fetches exact base/head snapshots and validates every finding anchor against the reviewed SHA.
    Review responses expose `source=github` and immutable SHAs.
 
+## Read-only PAT fallback (owner-authorized local validation only)
+
+For an explicit read-only test with an owner personal access token, without a GitHub App:
+
+```dotenv
+GITHUB_ENABLED=true
+GITHUB_AUTH_MODE=pat
+GITHUB_PAT=<owner PAT from ignored env; never commit>
+GITHUB_ALLOWED_REPOSITORIES=JordaoViktor/documind-ai
+PUBLISHING_ENABLED=false
+```
+
+- `GitHubPatClient` is REST GET-only; `create_review` raises `github_pat_read_only`. It discovers only
+  allowlisted repositories (an empty allowlist returns no repositories) and supports the same sync /
+  PR metadata / snapshot fetch flow. It is not a replacement for a least-privilege GitHub App and
+  should be used only for explicit local read-only validation with an owner token.
+- Live result 2026-12-22: all 15 open PRs in `JordaoViktor/documind-ai` were synced and reviewed
+  read-only (15 completed, gates pass, one low-severity heuristic `ai.testing.missing-test-change` each,
+  no comments/writes). See `docs/portfolio/LIVE-REVIEWS-documind.md`.
+
 ## Allowlist behavior
 
 - `GITHUB_ALLOWED_REPOSITORIES` accepts a JSON array or comma/semicolon-separated `owner/name` values.

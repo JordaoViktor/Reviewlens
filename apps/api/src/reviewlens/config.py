@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     scanner_service_url: str = ""
     scanner_service_token: str = ""
     github_enabled: bool = False
+    github_auth_mode: Literal["app", "pat"] = "app"
+    github_pat: str = ""
     github_app_id: str = ""
     github_private_key_path: str = ""
     github_webhook_secret: str = ""

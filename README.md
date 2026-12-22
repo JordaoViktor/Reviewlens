@@ -20,8 +20,11 @@ implemented and verified locally without cloud provisioning, paid model APIs or 
 - **Demo safety:** the offline demo requires no GitHub credentials and no paid inference API; demo
   mode never calls GitHub and never publishes.
 - **GitHub live status:** read-only GitHub App code is implemented and covered with mock-transport
-  tests (discovery, allowlist, webhooks, pagination, stale heads, rate limits). Live installation
-  review records and live publishing remain blocked on owner credentials/approval.
+  tests (discovery, allowlist, webhooks, pagination, stale heads, rate limits). On 2026-12-22 the owner
+  authorized a read-only PAT run for `JordaoViktor/documind-ai` PRs #1–#15: all 15 synced and reviewed
+  (`completed`, gate pass, one low heuristic each, no writes/comments); see
+  `docs/portfolio/LIVE-REVIEWS-documind.md`. The GitHub App live installation path and live publishing
+  remain pending owner credentials/approval.
 
 ![Workspace overview](docs/screenshots/overview.png)
 
@@ -32,7 +35,7 @@ Real local screenshots: `docs/screenshots/portfolio-review.png`,
 
 | Item | Blocker / next owner action |
 |---|---|
-| Live GitHub App installation + two read-only PR review records | Register/install App on selected repos, provide ignored/mounted secrets and HTTPS webhook tunnel (`docs/engineering-lab/RUNBOOK-github-read-only.md`) |
+| Live GitHub App installation + two read-only PR review records | Register/install App on selected repos, provide ignored/mounted secrets and HTTPS webhook tunnel (`docs/engineering-lab/RUNBOOK-github-read-only.md`). A separate owner-authorized PAT read-only run reviewed documind-ai #1–#15 (`docs/portfolio/LIVE-REVIEWS-documind.md`) |
 | Live GitHub `COMMENT` publication | Separate explicit owner authorization; publishing remains disabled by default |
 | Remote GitHub Actions execution of the extended CI | Workflow YAML validated locally; no remote CI run triggered |
 | Real local Ollama v1-vs-v2 model comparison | Start local Ollama and pull a model; unavailable Ollama is handled as skipped, fake provider is the deterministic CI path |
@@ -149,6 +152,9 @@ scanner egress isolation (`docs/engineering-lab/OBSERVABILITY.md`).
    discover the selected installation repositories, then sync repository PR metadata with
    `POST /api/v1/repositories/{id}/sync?state=all`. See
    `docs/engineering-lab/RUNBOOK-github-read-only.md`.
+5. For explicit owner-authorized local read-only validation, `GITHUB_AUTH_MODE=pat` with an ignored
+   `GITHUB_PAT` and `GITHUB_ALLOWED_REPOSITORIES` uses the GET-only PAT fallback (`create_review` is
+   rejected). This is not a least-privilege substitute for the GitHub App and never publishes.
 
 The private key is never needed by the scanner and is never sent to the model. See
 `docs/github-app.md`.

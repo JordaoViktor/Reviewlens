@@ -622,6 +622,239 @@ def _file_entry(
     }
 
 
+PAT_INSTALLATION_ID = 999000001
+
+
+class GitHubPatClient:
+    """Explicitly read-only GitHub REST client backed by a personal access token.
+
+    Never implements write operations; create_review is rejected. Intended for local read-only
+    validation of selected repositories only (GITHUB_ALLOWED_REPOSITORIES).
+    """
+
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        transport: httpx.AsyncBaseTransport | None = None,
+        base_url: str | None = None,
+    ) -> None:
+        if not settings.github_pat:
+            raise GitHubUnavailableError("GitHub PAT is not configured")
+        self.settings = settings
+        self.base_url = (base_url or settings.github_api_base_url).rstrip("/")
+        self._transport = transport
+
+    def _headers(self) -> dict[str, str]:
+        return {
+            "Authorization": f"Bearer {self.settings.github_pat}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": self.settings.github_api_version,
+        }
+
+    async def _get(self, path: str, *, params: dict[str, Any] | None = None) -> httpx.Response:
+        async with httpx.AsyncClient(timeout=30.0, transport=self._transport) as client:
+            response = await client.get(
+                f"{self.base_url}{path}", headers=self._headers(), params=params
+            )
+        if response.status_code == 404:
+            raise GitHubNotFoundError("github_not_found")
+        if response.status_code in {401, 403}:
+            raise GitHubPermissionError("github_pat_permission_denied")
+        if response.status_code == 429:
+            raise TransientError("github_rate_limited")
+        if response.status_code >= 500:
+            raise TransientError("github_unavailable")
+        if response.status_code != 200:
+            raise GitHubError(f"github_pat_error:{response.status_code}")
+        return response
+
+    async def get_pull_request(
+        self, installation_id: int, repo_slug: str, number: int
+    ) -> PullRequestData:
+        del installation_id
+        response = await self._get(f"/repos/{repo_slug}/pulls/{number}")
+        data = response.json()
+        if not isinstance(data, dict):
+            raise GitHubError("invalid_pull_request_response")
+        user = data.get("user") or {}
+        head = data.get("head") or {}
+        base = data.get("base") or {}
+        return PullRequestData(
+            number=int(data.get("number", number)),
+            title=str(data.get("title", ""))[:300],
+            author=str(user.get("login", ""))[:120],
+            branch=str(head.get("ref", ""))[:200],
+            base_sha=str(base.get("sha", "")),
+            head_sha=str(head.get("sha", "")),
+            state=str(data.get("state", "open")).lower(),
+            is_draft=bool(data.get("draft", False)),
+            merged=bool(data.get("merged", False)),
+            repository_slug=repo_slug,
+            installation_id=PAT_INSTALLATION_ID,
+        )
+
+    async def list_pull_request_files(
+        self, installation_id: int, repo_slug: str, number: int
+    ) -> tuple[list[dict[str, Any]], bool]:
+        del installation_id
+        files: list[dict[str, Any]] = []
+        truncated = False
+        for page in range(1, 11):
+            response = await self._get(
+                f"/repos/{repo_slug}/pulls/{number}/files",
+                params={"per_page": 100, "page": page},
+            )
+            batch = response.json()
+            if not isinstance(batch, list):
+                raise GitHubError("invalid_pull_files_response")
+            for item in batch:
+                if isinstance(item, dict):
+                    files.append(item)
+            if len(batch) < 100:
+                break
+            if page == 10:
+                truncated = True
+        return files, truncated
+
+    async def get_blob(self, installation_id: int, repo_slug: str, sha: str) -> bytes:
+        del installation_id
+        response = await self._get(f"/repos/{repo_slug}/git/blobs/{sha}")
+        data = response.json()
+        if not isinstance(data, dict):
+            raise GitHubError("invalid_blob_response")
+        if data.get("encoding") == "base64":
+            try:
+                return base64.b64decode(str(data.get("content", "")))
+            except Exception as exc:
+                raise GitHubError("invalid_blob_encoding") from exc
+        raise GitHubError("unsupported_blob_encoding")
+
+    async def get_contents_at_ref(
+        self, installation_id: int, repo_slug: str, path: str, ref: str
+    ) -> bytes | None:
+        del installation_id
+        encoded = quote(path, safe="/")
+        try:
+            response = await self._get(
+                f"/repos/{repo_slug}/contents/{encoded}", params={"ref": ref}
+            )
+        except GitHubNotFoundError:
+            return None
+        data = response.json()
+        if isinstance(data, list) or not isinstance(data, dict):
+            return None
+        if data.get("encoding") != "base64":
+            return None
+        try:
+            return base64.b64decode(str(data.get("content", "")))
+        except Exception:
+            return None
+
+    async def create_review(
+        self,
+        installation_id: int,
+        repo_slug: str,
+        number: int,
+        *,
+        commit_id: str,
+        body: str,
+        comments: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        del installation_id, repo_slug, number, commit_id, body, comments
+        raise GitHubPermissionError("github_pat_read_only")
+
+    async def list_reviews(
+        self, installation_id: int, repo_slug: str, number: int, page: int = 1
+    ) -> list[dict[str, Any]]:
+        del installation_id
+        response = await self._get(
+            f"/repos/{repo_slug}/pulls/{number}/reviews",
+            params={"per_page": 100, "page": page},
+        )
+        data = response.json()
+        return [item for item in data if isinstance(item, dict)] if isinstance(data, list) else []
+
+    async def list_pull_requests(
+        self, installation_id: int, repo_slug: str, *, state: str = "open"
+    ) -> list[PullRequestData]:
+        del installation_id
+        results: list[PullRequestData] = []
+        seen: set[int] = set()
+        for page in range(1, 11):
+            response = await self._get(
+                f"/repos/{repo_slug}/pulls",
+                params={"state": state, "per_page": 100, "page": page},
+            )
+            batch = response.json()
+            if not isinstance(batch, list):
+                break
+            for item in batch:
+                if not isinstance(item, dict):
+                    continue
+                number = int(item.get("number", 0))
+                if number in seen:
+                    continue
+                seen.add(number)
+                user = item.get("user") or {}
+                head = item.get("head") or {}
+                base = item.get("base") or {}
+                results.append(
+                    PullRequestData(
+                        number=number,
+                        title=str(item.get("title", ""))[:300],
+                        author=str(user.get("login", ""))[:120],
+                        branch=str(head.get("ref", ""))[:200],
+                        base_sha=str(base.get("sha", "")),
+                        head_sha=str(head.get("sha", "")),
+                        state=str(item.get("state", "open")).lower(),
+                        is_draft=bool(item.get("draft", False)),
+                        merged=bool(item.get("merged", False)),
+                        repository_slug=repo_slug,
+                        installation_id=PAT_INSTALLATION_ID,
+                    )
+                )
+            if len(batch) < 100:
+                break
+        return results
+
+    async def get_installation(self, installation_id: int) -> dict[str, Any]:
+        return {"id": installation_id, "account": {"login": "pat-readonly"}, "suspended_at": None}
+
+    async def list_installations(self) -> list[dict[str, Any]]:
+        return [
+            {
+                "id": PAT_INSTALLATION_ID,
+                "account": {"login": "pat-readonly"},
+                "suspended_at": None,
+            }
+        ]
+
+    async def list_installation_repositories(
+        self, installation_id: int
+    ) -> tuple[list[dict[str, Any]], bool]:
+        del installation_id
+        allowlist = sorted(self.settings.github_allowed_repositories)
+        if not allowlist:
+            return [], False
+        repositories: list[dict[str, Any]] = []
+        for slug in allowlist[:100]:
+            try:
+                response = await self._get(f"/repos/{slug}")
+            except GitHubError:
+                continue
+            item = response.json()
+            if isinstance(item, dict) and item.get("id"):
+                repositories.append(
+                    {
+                        "id": int(item["id"]),
+                        "full_name": str(item.get("full_name", slug)),
+                        "name": str(item.get("name", slug.split("/")[-1])),
+                    }
+                )
+        return repositories, False
+
+
 class FakeGitHubClient:
     """In-memory GitHub stub for tests and fake publishing flows."""
 
@@ -967,6 +1200,8 @@ def github_repo_allowed(settings: Settings, slug: str) -> bool:
 def load_github_client(settings: Settings) -> GitHubClientProtocol:
     if not settings.github_enabled:
         raise GitHubUnavailableError("GitHub integration is disabled")
+    if settings.github_auth_mode == "pat":
+        return GitHubPatClient(settings)
     return GitHubAppClient(settings)
 
 
@@ -980,6 +1215,7 @@ __all__ = [
     "GitHubAppClient",
     "GitHubFetchResult",
     "GitHubNotFoundError",
+    "GitHubPatClient",
     "GitHubPermissionError",
     "GitHubUnavailableError",
     "GitHubValidationError",
