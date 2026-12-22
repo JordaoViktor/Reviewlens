@@ -1,0 +1,18 @@
+{
+  "base_files": [],
+  "description": "Go PR with insecure TLS, default HTTP client and weak hash; Semgrep may be unavailable locally.",
+  "head_files": [
+    "cmd/main.go",
+    "cmd/main_test.go"
+  ],
+  "id": "go_security_bad",
+  "language": "go",
+  "locale": "en",
+  "renames": {},
+  "split": "dev",
+  "tags": [
+    "go",
+    "scanner-outage",
+    "security"
+  ]
+}

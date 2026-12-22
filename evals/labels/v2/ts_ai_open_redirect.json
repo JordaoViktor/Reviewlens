@@ -1,0 +1,13 @@
+{
+  "case_id": "ts_ai_open_redirect",
+  "labels": [
+    {
+      "category": "security",
+      "end_line": 2,
+      "notes": "open redirect",
+      "path": "src/nav.ts",
+      "severity": "medium",
+      "start_line": 2
+    }
+  ]
+}

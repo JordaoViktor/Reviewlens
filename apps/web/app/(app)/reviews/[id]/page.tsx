@@ -472,8 +472,10 @@ export default function ReviewDetailPage() {
                     <th className="px-4 py-2 font-medium">Agent</th>
                     <th className="px-4 py-2 font-medium">Status</th>
                     <th className="px-4 py-2 font-medium">Model</th>
+                    <th className="px-4 py-2 font-medium">Prompt</th>
                     <th className="px-4 py-2 font-medium">Candidates</th>
-                    <th className="px-4 py-2 font-medium">Tokens est.</th>
+                    <th className="px-4 py-2 font-medium">Tokens in/out</th>
+                    <th className="px-4 py-2 font-medium">Errors</th>
                     <th className="px-4 py-2 font-medium">Elapsed</th>
                   </tr>
                 </thead>
@@ -485,9 +487,27 @@ export default function ReviewDetailPage() {
                         <StatusBadge status={agent.status} />
                         {agent.error_code ? <p className="mt-1 text-red-800">{agent.error_code}</p> : null}
                       </td>
-                      <td className="px-4 py-2 text-slate-600">{agent.model || "—"}</td>
+                      <td className="px-4 py-2 text-slate-600" title={agent.model_digest || undefined}>
+                        {agent.model || "—"}
+                      </td>
+                      <td className="px-4 py-2 text-slate-600" title={agent.prompt_hash || undefined}>
+                        {agent.prompt_version || "—"}
+                        {agent.prompt_hash ? (
+                          <span className="block font-mono text-[10px] text-slate-400">
+                            {agent.prompt_hash.slice(0, 12)}…
+                          </span>
+                        ) : null}
+                      </td>
                       <td className="px-4 py-2">{agent.candidate_count}</td>
-                      <td className="px-4 py-2">{agent.token_estimate}</td>
+                      <td className="px-4 py-2">
+                        {agent.input_token_estimate}/{agent.output_token_estimate}
+                        <span className="block text-[10px] text-slate-400">
+                          total {agent.token_estimate}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2">
+                        schema {agent.schema_failure_count} · validation {agent.validation_error_count}
+                      </td>
                       <td className="px-4 py-2">{formatDuration(agent.elapsed_ms)}</td>
                     </tr>
                   ))}

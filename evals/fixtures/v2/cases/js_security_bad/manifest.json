@@ -1,0 +1,12 @@
+{
+  "base_files": [],
+  "description": "JavaScript PR with DOM XSS, eval, weak hash and shell execution.",
+  "head_files": [
+    "src/widget.js",
+    "src/widget.test.js"
+  ],
+  "id": "js_security_bad",
+  "language": "javascript",
+  "renames": {},
+  "split": "dev"
+}

@@ -124,6 +124,16 @@ environment, so the Compose runtime paths remain marked unverified; configuratio
 The private key is never needed by the scanner and is never sent to the model. See
 `docs/github-app.md`.
 
+## LLMOps: prompts and evaluations
+
+Prompt bundles are versioned (`v1` legacy, `v2` hardened multilingual/evidence prompt) with deterministic
+SHA-256 hashes and a pinned graph version. Set `LLM_PROMPT_VERSION=v2` to use v2, or use
+`LLM_PROMPT_CANARY_VERSION=v2` with `LLM_PROMPT_CANARY_PERCENT=10` for deterministic canary routing;
+setting the percentage to 0 or clearing the canary is an immediate rollback. Review diagnostics record
+prompt version/hash, input/output token estimates, schema failures and validation errors; AI suggestions
+remain advisory only and never replace human triage. Owners can run the synthetic suite from the
+Evaluations UI/API, inspect per-case outputs and compare runs; see `docs/engineering-lab/LLMOPS.md`.
+
 ## Optional local Ollama
 
 ```bash
@@ -172,7 +182,10 @@ make test-unit           # domain, diff, evidence, gate, scanners, agents, GitHu
 make test-integration    # PostgreSQL, jobs/outbox, webhooks, publishing, evaluation, migrations
 make test-security       # auth, tenancy, CSRF, webhook, sandbox, redaction, prompt injection
 make test-e2e            # Playwright demo flows (builds the web app first)
-make eval-fake           # deterministic static vs static+fake-AI comparison
+make eval-fake           # deterministic v1 static vs static+fake-AI comparison
+make eval-v2             # deterministic v2 suite (Go/pt-BR/traps, prompt v2)
+make eval-prompts        # compare prompt v1 vs v2 with fake provider
+make eval-local          # optional local Ollama comparison (skips if unavailable)
 make eval-report         # latest evaluation summary
 ```
 
@@ -198,8 +211,10 @@ See `docs/threat-model.md` and `SECURITY.md`.
 
 ## Known limitations
 
-- Docker Compose, the Celery/Redis broker path, live GitHub App calls and live GitHub publishing were
-  not executable in the verification environment and are documented as unverified.
+- Docker Compose/observability were validated locally (see `docs/engineering-lab/OBSERVABILITY.md`);
+  the Celery/Redis broker path, live GitHub App calls and live GitHub publishing remain unverified.
+- Real local Ollama prompt-v1-vs-v2 comparison requires starting Ollama and pulling a model; the fake
+  provider is the deterministic CI path, and unavailable Ollama is reported as skipped rather than fail.
 - Semgrep was not installed locally; its adapter is implemented and reported as `unavailable` in
   diagnostics instead of reporting zero findings.
 - ESLint handles JavaScript; TypeScript files are covered by the built-in `js_basic` rules and are

@@ -9,7 +9,7 @@ COMPOSE := docker compose
 E2E_API_PORT ?= 8010
 
 .PHONY: help bootstrap up up-observability up-logs down clean-demo migrate seed demo-review worker dispatcher reconcile \
-	lint typecheck test test-unit test-integration test-security test-all test-e2e eval-fake eval-local eval-report mcp \
+	lint typecheck test test-unit test-integration test-security test-all test-e2e eval-fake eval-v2 eval-prompts eval-local eval-report mcp \
 	contracts check-contracts logs psql fmt
 
 help: ## Show available targets
@@ -90,6 +90,13 @@ test-e2e: ## Build the web app and run Playwright browser scenarios
 
 eval-fake: ## Deterministic regression evaluation (static vs static+fake AI)
 	cd $(API_DIR) && $(VENV)/python -m reviewlens.evaluation.cli --provider fake --store
+
+eval-v2: ## Deterministic v2 evaluation (Go/pt-BR/traps, prompt v2)
+	cd $(API_DIR) && $(VENV)/python -m reviewlens.evaluation.cli --provider fake --dataset v2 --prompt-version v2 --store
+
+eval-prompts: ## Compare prompt v1 vs v2 on the v2 synthetic suite (fake provider)
+	cd $(API_DIR) && $(VENV)/python -m reviewlens.evaluation.cli --provider fake --dataset v2 --prompt-version v1 --no-store
+	cd $(API_DIR) && $(VENV)/python -m reviewlens.evaluation.cli --provider fake --dataset v2 --prompt-version v2 --no-store
 
 eval-local: ## Optional local Ollama evaluation (skips AI comparison if unavailable)
 	cd $(API_DIR) && $(VENV)/python -m reviewlens.evaluation.cli --provider ollama --store

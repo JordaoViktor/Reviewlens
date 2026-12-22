@@ -530,11 +530,19 @@ async def process_review_job(
         with traced_span("review.ai", {"run_id": str(run.id)}):
             try:
                 await _ensure_active(session, run, settings, started_at)
+                from reviewlens.agents.prompts import select_prompt_version
+
+                selected_prompt = select_prompt_version(settings, str(run.id))
+                ai_settings = (
+                    settings
+                    if selected_prompt == settings.llm_prompt_version
+                    else settings.model_copy(update={"llm_prompt_version": selected_prompt})
+                )
                 ai_result = await run_ai_review(
                     snapshot=snapshot,
                     diffs=diffs,
                     static_findings=static_findings,
-                    settings=settings,
+                    settings=ai_settings,
                     provider=provider,
                 )
                 await _ensure_active(session, run, settings, started_at)
@@ -548,7 +556,12 @@ async def process_review_job(
                             model=record.model[:120],
                             model_digest=record.model_digest[:120],
                             prompt_version=record.prompt_version[:40],
+                            prompt_hash=record.prompt_hash[:64],
                             token_estimate=record.token_estimate,
+                            input_token_estimate=record.input_token_estimate,
+                            output_token_estimate=record.output_token_estimate,
+                            schema_failure_count=record.schema_failure_count,
+                            validation_error_count=record.validation_error_count,
                             elapsed_ms=record.elapsed_ms,
                             candidate_count=record.candidate_count,
                             error_code=record.error_code,

@@ -5,18 +5,15 @@ from typing import Any
 
 from fastapi import APIRouter, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST
-from sqlalchemy import select
 
 from reviewlens import __version__
 from reviewlens.api.deps import PrincipalDep, SessionDep, SettingsDep
 from reviewlens.api.errors import APIError
 from reviewlens.api.schemas import (
     AnalyticsOverview,
-    EvaluationListResponse,
     HealthResponse,
 )
 from reviewlens.application.analytics import build_analytics_overview
-from reviewlens.infrastructure import models
 from reviewlens.infrastructure.telemetry import metrics_payload
 
 router = APIRouter(tags=["operations"])
@@ -109,39 +106,3 @@ async def analytics_overview(
     return await build_analytics_overview(
         session, workspace_id=principal.workspace_id, settings=settings
     )
-
-
-@router.get("/api/v1/evaluations", response_model=EvaluationListResponse)
-async def list_evaluations(
-    session: SessionDep, principal: PrincipalDep
-) -> dict[str, Any]:
-    rows = list(
-        (
-            await session.execute(
-                select(models.EvaluationRun)
-                .where(
-                    (models.EvaluationRun.workspace_id == principal.workspace_id)
-                    | (models.EvaluationRun.workspace_id.is_(None))
-                )
-                .order_by(models.EvaluationRun.created_at.desc())
-                .limit(100)
-            )
-        ).scalars()
-    )
-    return {
-        "items": [
-            {
-                "id": row.id,
-                "dataset_version": row.dataset_version,
-                "fixture_set_digest": row.fixture_set_digest,
-                "model_provider": row.model_provider,
-                "model_name": row.model_name,
-                "config": row.config or {},
-                "metrics": row.metrics or {},
-                "status": row.status,
-                "created_at": row.created_at,
-                "synthetic": True,
-            }
-            for row in rows
-        ]
-    }

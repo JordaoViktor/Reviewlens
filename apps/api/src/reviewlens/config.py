@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     github_allowed_repositories: Annotated[list[str], NoDecode] = Field(default_factory=list)
     publishing_enabled: bool = False
     llm_provider: Literal["fake", "ollama"] = "fake"
+    llm_prompt_version: Literal["v1", "v2"] = "v1"
+    llm_prompt_canary_version: Literal["", "v1", "v2"] = ""
+    llm_prompt_canary_percent: int = Field(default=0, ge=0, le=100)
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "qwen3:4b"
     ollama_timeout_seconds: int = 60

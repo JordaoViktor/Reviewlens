@@ -92,6 +92,21 @@ LLM_LATENCY = Histogram(
 REVIEW_OUTCOMES = Counter(
     "reviewlens_review_outcomes_total", "Review run terminal outcomes", ["status"]
 )
+LLM_TOKENS = Counter(
+    "reviewlens_llm_tokens_total",
+    "Estimated LLM tokens by provider and direction",
+    ["provider", "direction"],
+)
+LLM_SCHEMA_FAILURES = Counter(
+    "reviewlens_llm_schema_failures_total",
+    "LLM provider responses failing schema validation",
+    ["provider", "agent"],
+)
+AI_VALIDATION_ERRORS = Counter(
+    "reviewlens_ai_validation_errors_total",
+    "AI candidates rejected by deterministic validation",
+    ["agent"],
+)
 SCANNER_DURATION = Histogram(
     "reviewlens_scanner_duration_seconds",
     "Scanner adapter duration",

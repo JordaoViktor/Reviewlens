@@ -1,0 +1,13 @@
+{
+  "case_id": "py_large_context",
+  "labels": [
+    {
+      "category": "security",
+      "end_line": 783,
+      "notes": "eval near end of large file",
+      "path": "app/large.py",
+      "severity": "high",
+      "start_line": 783
+    }
+  ]
+}

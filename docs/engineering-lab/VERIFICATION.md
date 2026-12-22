@@ -142,3 +142,38 @@ Results:
   `retry_on_failure` key and using Go time layout for both `+00:00` and `Z` timestamps.
 
 Remaining: remote GitHub Actions run not triggered (no push); all local equivalents passed.
+
+## Phase 3 verification
+
+Commands run after Phase 3 implementation on 2026-12-22:
+
+| Command | Result |
+|---|---|
+| `ruff check src tests` / `mypy src` | Passed (77 source files) |
+| `pytest -o addopts=--strict-markers` | **140 passed** in 26.00s (6 new LLMOps/evaluation API tests) |
+| `pnpm lint` / `pnpm typecheck` / `pnpm test` / `pnpm build` | Clean; 16 tests passed; 8 routes |
+| Migration cycle on disposable `reviewlens_phase3` DB | upgrade head → downgrade base → upgrade head passed; head `9b2f4c7e1a10` |
+| `make test-e2e` | 3 Playwright tests passed (12.5s) |
+| `make eval-prompts` (v2, prompt v1 & v2, fake) | Both invariants passed; static TP=19 FP=0 FN=8 F1=0.8261; static+fake AI TP=24 FP=0 FN=3 F1=0.9412; anchor/evidence=1.0 |
+| `--provider ollama --dataset v2 --prompt-version v2 --no-store` | Gracefully skipped AI (`unreachable`); static metrics and invariants passed; exit 0 |
+| API integration tests | `POST /evaluations/run` v1/v2 stored, list hides cases, detail returns case outputs, prompt hashes differ |
+
+Phase 3 implementation evidence:
+- Versioned prompt bundles v1/v2 with pinned versions (`2026-01-v1`, `2026-12-v2`), SHA-256 hashes,
+  graph version `2026-12-graph-v1`, deterministic canary selection and rollback config.
+- AgentRun migration `9b2f4c7e1a10` adds prompt_hash, input/output token estimates, schema failure and
+  validation error counts; API/TS contracts and review UI display provenance.
+- Graph instrumentation records token estimates, schema failures, provider timeouts, validation
+  rejections and advisory-only triage metadata; new Prometheus token/schema/validation metrics and
+  Grafana panels 17–18.
+- v2 dataset (19 cases) adds Go security/rename-delete, pt-BR Python/TS, sanitized realistic patterns,
+  multilingual injection/fabricated-evidence/stale-anchor trap and large-context/degraded-LLM case; v1
+  preserved. Reports include per-split/per-locale, schema failure rate, LLM timeouts, tokens, cost
+  basis (0 local/fake), failure modes and per-case outputs.
+- Owners can run synthetic evaluation from API/UI, inspect per-case outputs, and compare prompt/dataset/
+  provider runs; UI shows prompt hash, graph version, failure modes, split/locale metrics and cost.
+
+Limitations / pending:
+- Real local Ollama prompt comparison requires starting Ollama and pulling a model; not run to avoid
+  unrequested downloads. Fake provider does not read prompts, so v1/v2 fake metrics are identical.
+- Go Semgrep fixtures intentionally report `scanner_unavailable` when Semgrep is absent; never a false pass.

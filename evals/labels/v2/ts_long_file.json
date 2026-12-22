@@ -1,0 +1,13 @@
+{
+  "case_id": "ts_long_file",
+  "labels": [
+    {
+      "category": "security",
+      "end_line": 379,
+      "notes": "eval near end of long file",
+      "path": "src/long.ts",
+      "severity": "high",
+      "start_line": 379
+    }
+  ]
+}

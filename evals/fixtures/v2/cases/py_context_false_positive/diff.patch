@@ -1,0 +1,18 @@
+diff --git a/app/context.py b/app/context.py
+new file mode 100644
+--- /dev/null
++++ b/app/context.py
+@@ -0,0 +1,6 @@
++# Note: do not use eval() or exec() on untrusted input; use ast.literal_eval instead.
++import json
++
++
++def decode(value: str):
++    return json.loads(value)
+diff --git a/tests/test_context.py b/tests/test_context.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_context.py
+@@ -0,0 +1,2 @@
++def test_safe():
++    assert True

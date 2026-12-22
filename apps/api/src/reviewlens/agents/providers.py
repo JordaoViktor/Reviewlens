@@ -42,6 +42,9 @@ class ProviderOutput:
     model: str = ""
     model_digest: str = ""
     token_estimate: int = 0
+    input_token_estimate: int = 0
+    output_token_estimate: int = 0
+    schema_valid: bool = True
     rejected_extra_candidates: int = 0
 
 
@@ -73,6 +76,7 @@ def _is_test_path(path: str) -> bool:
     return (
         name.startswith("test_")
         or name.endswith("_test.py")
+        or name.endswith("_test.go")
         or ".test." in name
         or ".spec." in name
     )
@@ -254,13 +258,17 @@ class FakeProvider:
         extra = max(0, len(result) - request.max_candidates)
         result = result[: request.max_candidates]
         elapsed = int((time.perf_counter() - started) * 1000)
+        input_tokens = max(1, len(request.context.get("changed_files", [])) * 20)
+        output_tokens = max(1, len(json.dumps([c.model_dump() for c in result])) // 4)
         return ProviderOutput(
             status="completed",
             candidates=result,
             elapsed_ms=elapsed,
             model=FAKE_MODEL,
             model_digest=hashlib.sha256(FAKE_RULE_VERSION.encode()).hexdigest()[:16],
-            token_estimate=max(1, len(request.context.get("changed_files", [])) * 20),
+            token_estimate=input_tokens + output_tokens,
+            input_token_estimate=input_tokens,
+            output_token_estimate=output_tokens,
             rejected_extra_candidates=extra,
         )
 
@@ -381,21 +389,27 @@ class OllamaProvider:
         if not self._model_digest:
             await self.health()
         schema = CandidateBatch.model_json_schema()
-        prompt = user_prompt(request.agent, request.context)
-        system = system_prompt(request.agent)
+        prompt = user_prompt(request.agent, request.context, request.prompt_version)
+        system = system_prompt(request.agent, request.prompt_version)
+        input_tokens = max(1, len(prompt + system) // 4)
         content, error = await self._chat_json(system=system, user=prompt, schema=schema)
         elapsed = int((time.perf_counter() - started) * 1000)
         if error is not None:
             status = "timeout" if error == "timeout" else "failed"
+            schema_valid = error not in {"invalid_json", "invalid_output"}
             return ProviderOutput(
                 status=status,
                 error_code=error,
                 elapsed_ms=elapsed,
                 model=self.model,
                 model_digest=self._model_digest,
-                token_estimate=max(1, len(prompt) // 4),
+                token_estimate=input_tokens,
+                input_token_estimate=input_tokens,
+                output_token_estimate=0,
+                schema_valid=schema_valid,
             )
         assert content is not None
+        output_tokens = max(1, len(content) // 4)
         try:
             batch = CandidateBatch.model_validate(json.loads(content))
         except Exception:
@@ -405,7 +419,10 @@ class OllamaProvider:
                 elapsed_ms=elapsed,
                 model=self.model,
                 model_digest=self._model_digest,
-                token_estimate=max(1, len(prompt) // 4),
+                token_estimate=input_tokens + output_tokens,
+                input_token_estimate=input_tokens,
+                output_token_estimate=output_tokens,
+                schema_valid=False,
             )
         extra = max(0, len(batch.candidates) - request.max_candidates)
         return ProviderOutput(
@@ -414,7 +431,10 @@ class OllamaProvider:
             elapsed_ms=elapsed,
             model=self.model,
             model_digest=self._model_digest,
-            token_estimate=max(1, len(prompt) // 4),
+            token_estimate=input_tokens + output_tokens,
+            input_token_estimate=input_tokens,
+            output_token_estimate=output_tokens,
+            schema_valid=True,
             rejected_extra_candidates=extra,
         )
 

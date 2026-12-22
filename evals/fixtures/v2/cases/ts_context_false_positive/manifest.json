@@ -1,0 +1,12 @@
+{
+  "base_files": [],
+  "description": "Context-dependent false positive: eval( appears only inside a comment.",
+  "head_files": [
+    "src/context.test.ts",
+    "src/context.ts"
+  ],
+  "id": "ts_context_false_positive",
+  "language": "typescript",
+  "renames": {},
+  "split": "dev"
+}

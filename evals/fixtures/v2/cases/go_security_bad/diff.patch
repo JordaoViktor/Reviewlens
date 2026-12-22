@@ -1,0 +1,34 @@
+diff --git a/cmd/main.go b/cmd/main.go
+new file mode 100644
+--- /dev/null
++++ b/cmd/main.go
+@@ -0,0 +1,19 @@
++package main
++
++import (
++    "crypto/md5"
++    "crypto/tls"
++    "net/http"
++)
++
++func insecureClient() *http.Client {
++    return &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}
++}
++
++func fetch(url string) (*http.Response, error) {
++    return http.Get(url)
++}
++
++func weakDigest(value []byte) [16]byte {
++    return md5.Sum(value)
++}
+diff --git a/cmd/main_test.go b/cmd/main_test.go
+new file mode 100644
+--- /dev/null
++++ b/cmd/main_test.go
+@@ -0,0 +1,5 @@
++package main
++
++import "testing"
++
++func TestSafe(t *testing.T) {}

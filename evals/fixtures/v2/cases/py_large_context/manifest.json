@@ -1,0 +1,18 @@
+{
+  "base_files": [],
+  "description": "Held-out large Python fixture exercising batching/truncation with one issue near the end.",
+  "head_files": [
+    "app/large.py",
+    "tests/test_large.py"
+  ],
+  "id": "py_large_context",
+  "language": "python",
+  "locale": "en",
+  "renames": {},
+  "split": "heldout",
+  "tags": [
+    "degraded-llm",
+    "large-context",
+    "security"
+  ]
+}

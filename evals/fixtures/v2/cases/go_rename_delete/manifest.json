@@ -1,0 +1,23 @@
+{
+  "base_files": [
+    "pkg/old.go",
+    "pkg/remove.go"
+  ],
+  "description": "Held-out Go PR with a rename and deleted file.",
+  "head_files": [
+    "pkg/new.go",
+    "pkg/new_test.go"
+  ],
+  "id": "go_rename_delete",
+  "language": "go",
+  "locale": "en",
+  "renames": {
+    "pkg/old.go": "pkg/new.go"
+  },
+  "split": "heldout",
+  "tags": [
+    "delete",
+    "go",
+    "rename"
+  ]
+}

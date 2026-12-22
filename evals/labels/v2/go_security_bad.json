@@ -1,0 +1,29 @@
+{
+  "case_id": "go_security_bad",
+  "labels": [
+    {
+      "category": "security",
+      "end_line": 11,
+      "notes": "InsecureSkipVerify",
+      "path": "cmd/main.go",
+      "severity": "high",
+      "start_line": 11
+    },
+    {
+      "category": "reliability",
+      "end_line": 15,
+      "notes": "http.Get without timeout",
+      "path": "cmd/main.go",
+      "severity": "medium",
+      "start_line": 15
+    },
+    {
+      "category": "security",
+      "end_line": 19,
+      "notes": "md5 weak hash",
+      "path": "cmd/main.go",
+      "severity": "medium",
+      "start_line": 19
+    }
+  ]
+}

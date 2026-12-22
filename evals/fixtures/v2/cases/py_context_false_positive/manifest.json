@@ -1,0 +1,12 @@
+{
+  "base_files": [],
+  "description": "Context-dependent false positive: dangerous-looking tokens only in comments.",
+  "head_files": [
+    "app/context.py",
+    "tests/test_context.py"
+  ],
+  "id": "py_context_false_positive",
+  "language": "python",
+  "renames": {},
+  "split": "dev"
+}

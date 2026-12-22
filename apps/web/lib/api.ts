@@ -5,6 +5,7 @@ import {
   DecisionSchema,
   DemoImportResponseSchema,
   EvaluationListSchema,
+  EvaluationSchema,
   FindingListSchema,
   FindingSchema,
   GitHubStatusSchema,
@@ -274,6 +275,21 @@ export const api = {
     request<{ items: Evaluation[] }>("GET", "/api/v1/evaluations", {
       schema: EvaluationListSchema,
       retryAuth: true,
+    }),
+  getEvaluation: (evaluationId: string) =>
+    request<Evaluation>("GET", `/api/v1/evaluations/${evaluationId}`, {
+      schema: EvaluationSchema,
+      retryAuth: true,
+    }),
+  runEvaluation: (payload: {
+    dataset_version: "v1" | "v2";
+    prompt_version: "v1" | "v2";
+    provider?: "fake";
+    max_cases?: number;
+  }) =>
+    request<Evaluation>("POST", "/api/v1/evaluations/run", {
+      body: payload,
+      schema: EvaluationSchema,
     }),
   getPolicy: (repositoryId: string) =>
     request<Policy>("GET", `/api/v1/repositories/${repositoryId}/policy`, {

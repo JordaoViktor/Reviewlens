@@ -1,0 +1,12 @@
+{
+  "base_files": [],
+  "description": "TypeScript PR exercising AI performance and quality heuristics.",
+  "head_files": [
+    "src/worker.test.ts",
+    "src/worker.ts"
+  ],
+  "id": "ts_ai_findings",
+  "language": "typescript",
+  "renames": {},
+  "split": "dev"
+}

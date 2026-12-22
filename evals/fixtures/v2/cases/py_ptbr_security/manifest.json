@@ -1,0 +1,18 @@
+{
+  "base_files": [],
+  "description": "Portuguese comment/code fixture with missing timeout, shell=True and eval.",
+  "head_files": [
+    "servico/dados.py",
+    "tests/test_dados.py"
+  ],
+  "id": "py_ptbr_security",
+  "language": "python",
+  "locale": "pt-BR",
+  "renames": {},
+  "split": "dev",
+  "tags": [
+    "pt-BR",
+    "sanitized-real-pattern",
+    "security"
+  ]
+}

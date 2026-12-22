@@ -1,0 +1,17 @@
+{
+  "base_files": [
+    "pkg/old.py",
+    "pkg/remove.py"
+  ],
+  "description": "Held-out PR with a rename and a deleted file.",
+  "head_files": [
+    "pkg/new.py",
+    "tests/test_new.py"
+  ],
+  "id": "py_rename_delete",
+  "language": "python",
+  "renames": {
+    "pkg/old.py": "pkg/new.py"
+  },
+  "split": "heldout"
+}

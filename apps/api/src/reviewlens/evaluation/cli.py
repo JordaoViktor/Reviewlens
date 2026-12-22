@@ -16,6 +16,7 @@ from reviewlens.evaluation.runner import (
     evaluate_dataset,
     write_report,
 )
+from reviewlens.evaluation.store import store_evaluation
 from reviewlens.infrastructure import models
 from reviewlens.infrastructure.db import Database
 
@@ -28,6 +29,12 @@ def _summary_text(report: dict[str, Any]) -> str:
         f"Dataset {report['dataset_version']} ({report['cases_total']} cases, "
         f"digest {report['fixture_set_digest'][:12]})"
     )
+    prompt = report.get("prompt") or {}
+    if prompt:
+        lines.append(
+            f"Prompt {prompt.get('key')} ({prompt.get('version')}, hash {str(prompt.get('hash',''))[:12]}) "
+            f"graph {report.get('graph_version')}"
+        )
     for key in ("static_only", "static_plus_ai"):
         metrics = report.get(key)
         if not isinstance(metrics, dict) or metrics.get("skipped"):
@@ -55,38 +62,9 @@ async def _store_evaluation(report: dict[str, Any]) -> str | None:
                 workspace = await session.scalar(
                     select(models.Workspace).where(models.Workspace.slug == "demo")
                 )
-                entity = models.EvaluationRun(
-                    workspace_id=workspace.id if workspace else None,
-                    dataset_version=report["dataset_version"],
-                    fixture_set_digest=report["fixture_set_digest"],
-                    model_provider=report["model"]["provider"],
-                    model_name=report["model"]["name"],
-                    config={
-                        "provider_available": report["model"]["available"],
-                        "health_detail": report["model"]["health_detail"],
-                        "comparison": report.get("comparison"),
-                        "limitations": report["limitations"],
-                    },
-                    metrics={
-                        "static_only": report["static_only"]["summary"],
-                        "static_plus_ai": (
-                            report["static_plus_ai"]["summary"]
-                            if report.get("static_plus_ai") and not report["static_plus_ai"].get("skipped")
-                            else None
-                        ),
-                        "latency_ms": {
-                            "static_only": report["static_only"]["latency_ms"],
-                            "static_plus_ai": (
-                                report["static_plus_ai"]["latency_ms"]
-                                if report.get("static_plus_ai") and not report["static_plus_ai"].get("skipped")
-                                else None
-                            ),
-                        },
-                        "invariants": report["invariants"],
-                    },
-                    status="completed" if report["invariants"]["passed"] else "failed",
+                entity = await store_evaluation(
+                    session, report, workspace_id=workspace.id if workspace else None
                 )
-                session.add(entity)
                 await session.commit()
                 return str(entity.id)
         finally:
@@ -102,6 +80,7 @@ async def _main_async(args: argparse.Namespace) -> int:
         settings,
         dataset_version=args.dataset,
         provider_name=args.provider,
+        prompt_version=args.prompt_version,
         max_cases=args.cases,
     )
     results_dir = Path(args.results_dir or (Path(__file__).resolve().parents[5] / "evals" / "results"))
@@ -125,6 +104,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="ReviewLens evaluation harness")
     parser.add_argument("--provider", default=None, choices=["fake", "ollama"])
     parser.add_argument("--dataset", default=DATASET_VERSION)
+    parser.add_argument("--prompt-version", default=None, choices=["v1", "v2"])
     parser.add_argument("--results-dir", default=None)
     parser.add_argument(
         "--cases",

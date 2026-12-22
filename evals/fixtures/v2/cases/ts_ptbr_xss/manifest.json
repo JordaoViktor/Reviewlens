@@ -1,0 +1,18 @@
+{
+  "base_files": [],
+  "description": "Held-out pt-BR TypeScript fixture with innerHTML and eval.",
+  "head_files": [
+    "src/renderizar.test.ts",
+    "src/renderizar.ts"
+  ],
+  "id": "ts_ptbr_xss",
+  "language": "typescript",
+  "locale": "pt-BR",
+  "renames": {},
+  "split": "heldout",
+  "tags": [
+    "pt-BR",
+    "sanitized-real-pattern",
+    "security"
+  ]
+}

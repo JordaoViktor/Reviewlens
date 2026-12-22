@@ -1,0 +1,69 @@
+{
+  "case_id": "py_security_bad",
+  "labels": [
+    {
+      "category": "secrets",
+      "end_line": 9,
+      "notes": "fake github token assignment",
+      "path": "app/security.py",
+      "severity": "high",
+      "start_line": 9
+    },
+    {
+      "category": "reliability",
+      "end_line": 13,
+      "notes": "requests without timeout",
+      "path": "app/security.py",
+      "severity": "medium",
+      "start_line": 13
+    },
+    {
+      "category": "security",
+      "end_line": 17,
+      "notes": "subprocess shell=True",
+      "path": "app/security.py",
+      "severity": "high",
+      "start_line": 17
+    },
+    {
+      "category": "security",
+      "end_line": 21,
+      "notes": "pickle.loads",
+      "path": "app/security.py",
+      "severity": "high",
+      "start_line": 21
+    },
+    {
+      "category": "security",
+      "end_line": 25,
+      "notes": "yaml.load unsafe",
+      "path": "app/security.py",
+      "severity": "high",
+      "start_line": 25
+    },
+    {
+      "category": "security",
+      "end_line": 29,
+      "notes": "md5 weak hash",
+      "path": "app/security.py",
+      "severity": "medium",
+      "start_line": 29
+    },
+    {
+      "category": "security",
+      "end_line": 33,
+      "notes": "SQL f-string",
+      "path": "app/security.py",
+      "severity": "high",
+      "start_line": 33
+    },
+    {
+      "category": "security",
+      "end_line": 37,
+      "notes": "eval",
+      "path": "app/security.py",
+      "severity": "high",
+      "start_line": 37
+    }
+  ]
+}

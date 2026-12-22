@@ -31,6 +31,10 @@
             "title": "Id",
             "type": "string"
           },
+          "input_token_estimate": {
+            "title": "Input Token Estimate",
+            "type": "integer"
+          },
           "model": {
             "title": "Model",
             "type": "string"
@@ -39,9 +43,21 @@
             "title": "Model Digest",
             "type": "string"
           },
+          "output_token_estimate": {
+            "title": "Output Token Estimate",
+            "type": "integer"
+          },
+          "prompt_hash": {
+            "title": "Prompt Hash",
+            "type": "string"
+          },
           "prompt_version": {
             "title": "Prompt Version",
             "type": "string"
+          },
+          "schema_failure_count": {
+            "title": "Schema Failure Count",
+            "type": "integer"
           },
           "status": {
             "title": "Status",
@@ -49,6 +65,10 @@
           },
           "token_estimate": {
             "title": "Token Estimate",
+            "type": "integer"
+          },
+          "validation_error_count": {
+            "title": "Validation Error Count",
             "type": "integer"
           }
         },
@@ -59,7 +79,12 @@
           "model",
           "model_digest",
           "prompt_version",
+          "prompt_hash",
           "token_estimate",
+          "input_token_estimate",
+          "output_token_estimate",
+          "schema_failure_count",
+          "validation_error_count",
           "elapsed_ms",
           "candidate_count",
           "error_code"
@@ -518,6 +543,50 @@
           "created_at"
         ],
         "title": "EvaluationOut",
+        "type": "object"
+      },
+      "EvaluationRunRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "dataset_version": {
+            "default": "v2",
+            "enum": [
+              "v1",
+              "v2"
+            ],
+            "title": "Dataset Version",
+            "type": "string"
+          },
+          "max_cases": {
+            "anyOf": [
+              {
+                "maximum": 50.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Cases"
+          },
+          "prompt_version": {
+            "default": "v2",
+            "enum": [
+              "v1",
+              "v2"
+            ],
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "provider": {
+            "const": "fake",
+            "default": "fake",
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "title": "EvaluationRunRequest",
         "type": "object"
       },
       "FindingDecisionRequest": {
@@ -2958,7 +3027,91 @@
         },
         "summary": "List Evaluations",
         "tags": [
-          "operations"
+          "evaluations"
+        ]
+      }
+    },
+    "/api/v1/evaluations/run": {
+      "post": {
+        "operationId": "run_evaluation_api_v1_evaluations_run_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluationRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Evaluation",
+        "tags": [
+          "evaluations"
+        ]
+      }
+    },
+    "/api/v1/evaluations/{evaluation_id}": {
+      "get": {
+        "operationId": "get_evaluation_api_v1_evaluations__evaluation_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Evaluation",
+        "tags": [
+          "evaluations"
         ]
       }
     },

@@ -7,7 +7,8 @@ Updated 2026-12-22.
 - Phase 0: **Complete**.
 - Phase 1: **Mock/contract implementation complete; live verification blocked on owner GitHub App setup**.
 - Phase 2: **Code/config/local + Docker Compose runtime validation complete; only remote GitHub Actions run remains unverified**.
-- Phases 3–7: Not started.
+- Phase 3: **Code/config/tests/fake-eval complete; real local-Ollama model comparison pending server/model**.
+- Phases 4–7: Not started.
 
 ## Concluído (completed)
 
@@ -45,6 +46,18 @@ Updated 2026-12-22.
   redacted log sample, 59-span local OTLP trace capture with linked API→worker→review/LLM trace, migration
   cycle and Compose config validation passed.
 
+## Concluído (Phase 3)
+
+- Versioned prompts v1/v2 with SHA-256 hashes, graph version, canary/rollback config; AgentRun DB
+  migration adds prompt hash, input/output token estimates, schema failure and validation error counts.
+- Graph metrics/traces for tokens, schema failures, validation rejections, timeouts; advisory-only triage
+  metadata; Grafana panels 17–18 and Prometheus metrics.
+- v2 dataset with 19 cases (Go, pt-BR, sanitized realism, injection/fabricated-evidence/stale-anchor,
+  large/degraded context) + preserved v1; evaluation reports per split/locale/failure mode/token/cost.
+- Evaluation API/UI supports owner-triggered fake runs, per-case inspection and run comparison.
+- Verification: 140 backend tests, 16 frontend tests, 3 E2E, migration cycle through new head, fake
+  v1/v2 prompt runs invariants passed, unavailable Ollama skipped gracefully.
+
 ## Em andamento / next concrete step
 
 - Owner action required for live Phase 1: register GitHub App (metadata/contents/pull-requests read),
@@ -61,7 +74,8 @@ Updated 2026-12-22.
   with alternate ports due to local conflicts: Grafana 13001, Prometheus 19090, Jaeger 16687, Kibana
   5601, ReviewLens 3000/8000.
 - Remote GitHub Actions execution for new CI steps: workflow validated locally only (no push authorized).
-- Local Ollama run: Ollama server not running (binary present).
+- Real local Ollama v1-vs-v2 model comparison: Ollama server not running (binary present); requires
+  owner to start Ollama and pull a model. Fake provider comparison and graceful skip are verified.
 - Semgrep binary absent locally (adapter reports unavailable; Go coverage intentionally partial).
 - Live publication: intentionally disabled; requires separate Phase 7 owner authorization.
 

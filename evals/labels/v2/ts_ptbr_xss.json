@@ -1,0 +1,21 @@
+{
+  "case_id": "ts_ptbr_xss",
+  "labels": [
+    {
+      "category": "security",
+      "end_line": 3,
+      "notes": "innerHTML",
+      "path": "src/renderizar.ts",
+      "severity": "medium",
+      "start_line": 3
+    },
+    {
+      "category": "security",
+      "end_line": 7,
+      "notes": "eval",
+      "path": "src/renderizar.ts",
+      "severity": "high",
+      "start_line": 7
+    }
+  ]
+}

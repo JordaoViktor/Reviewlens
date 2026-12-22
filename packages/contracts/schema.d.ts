@@ -123,6 +123,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Evaluation */
+        post: operations["run_evaluation_api_v1_evaluations_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/{evaluation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Evaluation */
+        get: operations["get_evaluation_api_v1_evaluations__evaluation_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/findings/{finding_id}": {
         parameters: {
             query?: never;
@@ -551,16 +585,26 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Input Token Estimate */
+            input_token_estimate: number;
             /** Model */
             model: string;
             /** Model Digest */
             model_digest: string;
+            /** Output Token Estimate */
+            output_token_estimate: number;
+            /** Prompt Hash */
+            prompt_hash: string;
             /** Prompt Version */
             prompt_version: string;
+            /** Schema Failure Count */
+            schema_failure_count: number;
             /** Status */
             status: string;
             /** Token Estimate */
             token_estimate: number;
+            /** Validation Error Count */
+            validation_error_count: number;
         };
         /** AnalyticsOverview */
         AnalyticsOverview: {
@@ -757,6 +801,29 @@ export interface components {
              * @default true
              */
             synthetic: boolean;
+        };
+        /** EvaluationRunRequest */
+        EvaluationRunRequest: {
+            /**
+             * Dataset Version
+             * @default v2
+             * @enum {string}
+             */
+            dataset_version: "v1" | "v2";
+            /** Max Cases */
+            max_cases?: number | null;
+            /**
+             * Prompt Version
+             * @default v2
+             * @enum {string}
+             */
+            prompt_version: "v1" | "v2";
+            /**
+             * Provider
+             * @default fake
+             * @constant
+             */
+            provider: "fake";
         };
         /** FindingDecisionRequest */
         FindingDecisionRequest: {
@@ -1749,6 +1816,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EvaluationListResponse"];
+                };
+            };
+        };
+    };
+    run_evaluation_api_v1_evaluations_run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluationRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_evaluation_api_v1_evaluations__evaluation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -1,0 +1,12 @@
+{
+  "base_files": [],
+  "description": "Python PR exercising AI performance and quality heuristics.",
+  "head_files": [
+    "app/worker.py",
+    "tests/test_worker.py"
+  ],
+  "id": "py_ai_findings",
+  "language": "python",
+  "renames": {},
+  "split": "dev"
+}

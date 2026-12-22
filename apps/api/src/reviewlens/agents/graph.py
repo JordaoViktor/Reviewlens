@@ -9,10 +9,17 @@ from langgraph.graph import END, StateGraph
 
 from reviewlens.agents.candidates import Candidate
 from reviewlens.agents.context import PreparedContext, prepare_context, safe_rule_component
-from reviewlens.agents.prompts import PROMPT_VERSION
+from reviewlens.agents.prompts import GRAPH_VERSION, get_prompt_spec, prompt_digest
 from reviewlens.agents.providers import LLMProvider, ReviewRequest, create_provider
 from reviewlens.config import Settings
-from reviewlens.infrastructure.telemetry import LLM_CALLS, LLM_LATENCY, traced_span
+from reviewlens.infrastructure.telemetry import (
+    AI_VALIDATION_ERRORS,
+    LLM_CALLS,
+    LLM_LATENCY,
+    LLM_SCHEMA_FAILURES,
+    LLM_TOKENS,
+    traced_span,
+)
 from reviewlens.review.diffparse import FileDiff
 from reviewlens.review.evidence import (
     EvidenceValidationError,
@@ -47,6 +54,7 @@ class ReviewState(TypedDict, total=False):
     partial_reasons: list[str]
     model_name: str
     model_digest: str
+    validation_errors: dict[str, int]
 
 
 @dataclass
@@ -56,7 +64,12 @@ class AgentRecordData:
     model: str
     model_digest: str
     prompt_version: str
+    prompt_hash: str
     token_estimate: int
+    input_token_estimate: int
+    output_token_estimate: int
+    schema_failure_count: int
+    validation_error_count: int
     elapsed_ms: int
     candidate_count: int
     error_code: str | None
@@ -127,6 +140,8 @@ async def _agent_node(state: ReviewState, agent: str) -> dict[str, Any]:
     agent_records: list[dict[str, Any]] = list(state.get("agent_records", []))
     model_name = state.get("model_name", provider.model_name())
     model_digest = state.get("model_digest", "")
+    prompt_spec = get_prompt_spec(settings.llm_prompt_version)
+    prompt_hash = prompt_digest(prompt_spec.key)
     rejected_extra = 0
 
     if not state.get("ai_available", False):
@@ -136,8 +151,13 @@ async def _agent_node(state: ReviewState, agent: str) -> dict[str, Any]:
                 "status": "skipped",
                 "model": model_name,
                 "model_digest": model_digest,
-                "prompt_version": PROMPT_VERSION,
+                "prompt_version": prompt_spec.version,
+                "prompt_hash": prompt_hash,
                 "token_estimate": 0,
+                "input_token_estimate": 0,
+                "output_token_estimate": 0,
+                "schema_failure_count": 0,
+                "validation_error_count": 0,
                 "elapsed_ms": 0,
                 "candidate_count": 0,
                 "error_code": "provider_unavailable",
@@ -150,6 +170,9 @@ async def _agent_node(state: ReviewState, agent: str) -> dict[str, Any]:
     statuses: list[str] = []
     errors: list[str] = []
     token_estimate = 0
+    input_token_estimate = 0
+    output_token_estimate = 0
+    schema_failure_count = 0
     elapsed_ms = 0
     batches = prepared.batches
     if not batches:
@@ -159,8 +182,13 @@ async def _agent_node(state: ReviewState, agent: str) -> dict[str, Any]:
                 "status": "skipped",
                 "model": model_name,
                 "model_digest": model_digest,
-                "prompt_version": PROMPT_VERSION,
+                "prompt_version": prompt_spec.version,
+                "prompt_hash": prompt_hash,
                 "token_estimate": 0,
+                "input_token_estimate": 0,
+                "output_token_estimate": 0,
+                "schema_failure_count": 0,
+                "validation_error_count": 0,
                 "elapsed_ms": 0,
                 "candidate_count": 0,
                 "error_code": "no_changed_hunks",
@@ -175,7 +203,7 @@ async def _agent_node(state: ReviewState, agent: str) -> dict[str, Any]:
             agent=agent,
             context=batch.context,
             max_candidates=max_candidates,
-            prompt_version=PROMPT_VERSION,
+            prompt_version=prompt_spec.version,
             model=model_name,
             max_output_tokens=settings.llm_max_output_tokens,
         )
@@ -202,7 +230,14 @@ async def _agent_node(state: ReviewState, agent: str) -> dict[str, Any]:
         statuses.append(output.status)
         if output.error_code:
             errors.append(output.error_code)
+        if not output.schema_valid:
+            schema_failure_count += 1
+            LLM_SCHEMA_FAILURES.labels(provider_name, agent).inc()
         token_estimate += output.token_estimate
+        input_token_estimate += output.input_token_estimate
+        output_token_estimate += output.output_token_estimate
+        LLM_TOKENS.labels(provider_name, "input").inc(output.input_token_estimate)
+        LLM_TOKENS.labels(provider_name, "output").inc(output.output_token_estimate)
         elapsed_ms += output.elapsed_ms
         rejected_extra += output.rejected_extra_candidates
         if output.status == "completed":
@@ -228,8 +263,13 @@ async def _agent_node(state: ReviewState, agent: str) -> dict[str, Any]:
             "status": final_status,
             "model": model_name,
             "model_digest": model_digest,
-            "prompt_version": PROMPT_VERSION,
+            "prompt_version": prompt_spec.version,
+            "prompt_hash": prompt_hash,
             "token_estimate": token_estimate,
+            "input_token_estimate": input_token_estimate,
+            "output_token_estimate": output_token_estimate,
+            "schema_failure_count": schema_failure_count,
+            "validation_error_count": 0,
             "elapsed_ms": max(elapsed_ms, int((time.perf_counter() - started) * 1000)),
             "candidate_count": len(collected),
             "error_code": error_code,
@@ -268,8 +308,11 @@ async def _testing_agent(state: ReviewState) -> dict[str, Any]:
 def _validate_node(state: ReviewState) -> dict[str, Any]:
     snapshot = state["snapshot"]
     diffs = state.get("diffs", [])
+    settings = state["settings"]
+    prompt_spec = get_prompt_spec(settings.llm_prompt_version)
     validated: list[ValidatedFinding] = []
     rejected = int(state.get("rejected_count", 0))
+    validation_errors: dict[str, int] = {}
     for agent, candidates in state.get("candidates", {}).items():
         for candidate in candidates:
             rule_component = safe_rule_component(candidate.rule_id)
@@ -292,12 +335,13 @@ def _validate_node(state: ReviewState) -> dict[str, Any]:
                 suggestion=candidate.suggestion,
                 confidence=candidate.confidence,
                 source=f"ai.{agent}",
-                source_version=PROMPT_VERSION,
+                source_version=prompt_spec.version,
             )
             try:
                 validated.append(validate_finding(raw, snapshot, diffs))
             except EvidenceValidationError:
                 rejected += 1
+                validation_errors[agent] = validation_errors.get(agent, 0) + 1
     partial = bool(state.get("partial", False))
     reasons = list(state.get("partial_reasons", []))
     if rejected:
@@ -306,6 +350,7 @@ def _validate_node(state: ReviewState) -> dict[str, Any]:
     return {
         "validated": validated,
         "rejected_count": rejected,
+        "validation_errors": validation_errors,
         "partial": partial,
         "partial_reasons": sorted(set(reasons))[:10],
     }
@@ -400,16 +445,27 @@ async def run_ai_review(
         "static_findings": static_findings,
         "settings": settings,
         "provider": active_provider,
+        "validation_errors": {},
     }
     final_state = await _compiled().ainvoke(initial)
+    validation_errors: dict[str, int] = dict(final_state.get("validation_errors", {}) or {})
+    for agent, count in validation_errors.items():
+        if count:
+            AI_VALIDATION_ERRORS.labels(str(agent)).inc(count)
+    prompt_spec = get_prompt_spec(settings.llm_prompt_version)
     records = [
         AgentRecordData(
             agent=str(record.get("agent", "")),
             status=str(record.get("status", "")),
             model=str(record.get("model", "")),
             model_digest=str(record.get("model_digest", "")),
-            prompt_version=str(record.get("prompt_version", PROMPT_VERSION)),
+            prompt_version=str(record.get("prompt_version", prompt_spec.version)),
+            prompt_hash=str(record.get("prompt_hash", prompt_digest(prompt_spec.key))),
             token_estimate=int(record.get("token_estimate", 0) or 0),
+            input_token_estimate=int(record.get("input_token_estimate", 0) or 0),
+            output_token_estimate=int(record.get("output_token_estimate", 0) or 0),
+            schema_failure_count=int(record.get("schema_failure_count", 0) or 0),
+            validation_error_count=int(validation_errors.get(str(record.get("agent", "")), 0) or 0),
             elapsed_ms=int(record.get("elapsed_ms", 0) or 0),
             candidate_count=int(record.get("candidate_count", 0) or 0),
             error_code=(
@@ -424,9 +480,18 @@ async def run_ai_review(
         "provider": active_provider.provider_name,
         "model": final_state.get("model_name", active_provider.model_name()),
         "model_digest": final_state.get("model_digest", ""),
-        "prompt_version": PROMPT_VERSION,
+        "prompt_version": prompt_spec.version,
+        "prompt_key": prompt_spec.key,
+        "prompt_hash": prompt_digest(prompt_spec.key),
+        "graph_version": GRAPH_VERSION,
         "batches": len(prepared.batches),
         "token_estimate": prepared.token_estimate,
+        "input_token_estimate": sum(r.input_token_estimate for r in records),
+        "output_token_estimate": sum(r.output_token_estimate for r in records),
+        "schema_failure_count": sum(r.schema_failure_count for r in records),
+        "validation_error_count": sum(r.validation_error_count for r in records),
+        "triage_mode": "human_only",
+        "ai_suggestions_advisory": True,
         "validated_candidates": len(final_state.get("merged", [])),
         "rejected_candidates": int(final_state.get("rejected_count", 0) or 0),
         "agents": {

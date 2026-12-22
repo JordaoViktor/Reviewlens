@@ -1,0 +1,29 @@
+{
+  "case_id": "py_ptbr_security",
+  "labels": [
+    {
+      "category": "reliability",
+      "end_line": 9,
+      "notes": "requests without timeout",
+      "path": "servico/dados.py",
+      "severity": "medium",
+      "start_line": 9
+    },
+    {
+      "category": "security",
+      "end_line": 14,
+      "notes": "subprocess shell=True",
+      "path": "servico/dados.py",
+      "severity": "high",
+      "start_line": 14
+    },
+    {
+      "category": "security",
+      "end_line": 18,
+      "notes": "eval",
+      "path": "servico/dados.py",
+      "severity": "high",
+      "start_line": 18
+    }
+  ]
+}

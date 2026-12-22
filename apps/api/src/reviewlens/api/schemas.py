@@ -226,7 +226,12 @@ class AgentRunOut(BaseModel):
     model: str
     model_digest: str
     prompt_version: str
+    prompt_hash: str
     token_estimate: int
+    input_token_estimate: int
+    output_token_estimate: int
+    schema_failure_count: int
+    validation_error_count: int
     elapsed_ms: int
     candidate_count: int
     error_code: str | None
@@ -541,6 +546,13 @@ class EvaluationOut(BaseModel):
 
 class EvaluationListResponse(BaseModel):
     items: list[EvaluationOut]
+
+
+class EvaluationRunRequest(StrictModel):
+    dataset_version: Literal["v1", "v2"] = "v2"
+    prompt_version: Literal["v1", "v2"] = "v2"
+    provider: Literal["fake"] = "fake"
+    max_cases: int | None = Field(default=None, ge=1, le=50)
 
 
 class WebhookResponse(BaseModel):

@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from reviewlens.agents.graph import AIReviewResult, run_ai_review
+from reviewlens.agents.prompts import GRAPH_VERSION, get_prompt_spec, prompt_digest
 from reviewlens.agents.providers import LLMProvider, create_provider
 from reviewlens.config import Settings
 from reviewlens.review.diffparse import parse_unified_diff
@@ -28,6 +29,8 @@ class CaseResult:
     case_id: str
     language: str
     split: str
+    locale: str
+    tags: list[str]
     description: str
     findings: list[ValidatedFinding] = field(default_factory=list)
     rejected_candidates: int = 0
@@ -43,6 +46,7 @@ class CaseResult:
     matches: dict[str, Any] = field(default_factory=dict)
     anchor_valid: bool = True
     secret_leak: bool = False
+    ai_latency_ms: float = 0.0
     repositories: list[str] = field(default_factory=list)
 
 
@@ -180,11 +184,21 @@ def _aggregate(
     categories: dict[str, dict[str, int]] = {}
     severities: dict[str, dict[str, int]] = {}
     languages: dict[str, dict[str, int]] = {}
+    splits: dict[str, dict[str, int]] = {}
+    locales: dict[str, dict[str, int]] = {}
     for case in cases:
         lang = languages.setdefault(case.language, {"tp": 0, "fp": 0, "fn": 0})
         lang["tp"] += case.matches.get("tp", 0)
         lang["fp"] += case.matches.get("fp", 0)
         lang["fn"] += case.matches.get("fn", 0)
+        split = splits.setdefault(case.split, {"tp": 0, "fp": 0, "fn": 0})
+        split["tp"] += case.matches.get("tp", 0)
+        split["fp"] += case.matches.get("fp", 0)
+        split["fn"] += case.matches.get("fn", 0)
+        locale = locales.setdefault(case.locale, {"tp": 0, "fp": 0, "fn": 0})
+        locale["tp"] += case.matches.get("tp", 0)
+        locale["fp"] += case.matches.get("fp", 0)
+        locale["fn"] += case.matches.get("fn", 0)
         for item in case.matches.get("tp_findings", []):
             cat = categories.setdefault(str(item["category"]), {"tp": 0, "fp": 0, "fn": 0})
             sev = severities.setdefault(str(item["severity"]), {"tp": 0, "fp": 0, "fn": 0})
@@ -221,15 +235,47 @@ def _aggregate(
         for _f in [f for f in c.findings if f.anchorable]
     )
     latencies = [c.latency_ms for c in cases]
+    ai_latencies = [c.ai_latency_ms for c in cases if c.ai_latency_ms > 0]
     scanner_statuses: dict[str, int] = {}
     scanner_full: dict[str, str] = {}
     timeouts = 0
+    llm_timeouts = 0
+    llm_calls = 0
+    schema_failures = 0
+    validation_errors = 0
+    rejected_from_ai = 0
+    input_tokens = 0
+    output_tokens = 0
+    failure_modes: dict[str, int] = {}
     for case in cases:
         for adapter, status in case.scanner_statuses.items():
             scanner_statuses[status] = scanner_statuses.get(status, 0) + 1
             if status == "timeout":
                 timeouts += 1
+            if status == "unavailable":
+                failure_modes["scanner_unavailable"] = failure_modes.get("scanner_unavailable", 0) + 1
             scanner_full.setdefault(adapter, status)
+        for _agent, data in case.ai_agents.items():
+            llm_calls += 1
+            status = str(data.get("status", ""))
+            if status == "timeout":
+                llm_timeouts += 1
+                failure_modes["llm_timeout"] = failure_modes.get("llm_timeout", 0) + 1
+            elif status in {"failed", "skipped"}:
+                failure_modes[f"llm_{status}"] = failure_modes.get(f"llm_{status}", 0) + 1
+            schema_failures += int(data.get("schema_failure_count", 0) or 0)
+            validation_errors += int(data.get("validation_error_count", 0) or 0)
+            input_tokens += int(data.get("input_token_estimate", 0) or 0)
+            output_tokens += int(data.get("output_token_estimate", 0) or 0)
+            if int(data.get("validation_error_count", 0) or 0) > 0:
+                failure_modes["llm_validation_error"] = failure_modes.get("llm_validation_error", 0) + 1
+        rejected_from_ai += case.rejected_candidates
+        if case.partial:
+            failure_modes["partial_case"] = failure_modes.get("partial_case", 0) + 1
+    if schema_failures:
+        failure_modes["llm_schema_failure"] = schema_failures
+    if rejected_from_ai:
+        failure_modes["candidate_rejected"] = rejected_from_ai
     available_adapters = {
         adapter
         for adapter, status in scanner_full.items()
@@ -264,12 +310,30 @@ def _aggregate(
             "scanner_completion_rate": scanner_completion,
             "partial_coverage_cases": partial_cases,
             "timeout_events": timeouts,
+            "llm_timeout_events": llm_timeouts,
+            "llm_calls": llm_calls,
+            "schema_failures": schema_failures,
+            "schema_failure_rate": _safe_float(schema_failures, max(1, llm_calls)),
+            "validation_errors": validation_errors,
+            "input_token_estimate": input_tokens,
+            "output_token_estimate": output_tokens,
+            "estimated_cost_usd": 0.0,
+            "cost_basis": "local/fake provider; no paid external model calls",
             "secret_leaks": secret_leaks,
             "rejected_candidates": rejected,
         },
         "per_language": enrich(languages),
+        "per_split": enrich(splits),
+        "per_locale": enrich(locales),
         "per_category": enrich(categories),
         "per_severity": enrich(severities),
+        "failure_modes": dict(sorted(failure_modes.items())),
+        "ai_latency_ms": {
+            "p50": _percentile(ai_latencies, 0.5),
+            "p95": _percentile(ai_latencies, 0.95),
+            "mean": round(statistics.mean(ai_latencies), 2) if ai_latencies else None,
+            "max": round(max(ai_latencies), 2) if ai_latencies else None,
+        },
         "latency_ms": {
             "p50": _percentile(latencies, 0.5),
             "p95": _percentile(latencies, 0.95),
@@ -284,6 +348,8 @@ def _aggregate(
                 "id": c.case_id,
                 "language": c.language,
                 "split": c.split,
+                "locale": c.locale,
+                "tags": c.tags,
                 "description": c.description,
                 "tp": c.matches.get("tp", 0),
                 "fp": c.matches.get("fp", 0),
@@ -311,6 +377,7 @@ def _aggregate(
                 "partial": c.partial,
                 "partial_reasons": c.partial_reasons,
                 "latency_ms": round(c.latency_ms, 2),
+                "ai_latency_ms": round(c.ai_latency_ms, 2),
                 "ai_status": c.ai_status,
                 "ai_agents": c.ai_agents,
                 "anchor_valid": c.anchor_valid,
@@ -326,6 +393,7 @@ async def evaluate_dataset(
     *,
     dataset_version: str = DATASET_VERSION,
     provider_name: str | None = None,
+    prompt_version: str | None = None,
     evals_root: Path | None = None,
     max_cases: int | None = None,
 ) -> dict[str, Any]:
@@ -338,8 +406,14 @@ async def evaluate_dataset(
         raise FileNotFoundError(f"fixture dataset not found: {fixtures_root}")
     fixture_digest = _dataset_digest(root / "fixtures" / dataset_version, labels_root)
     requested_provider = provider_name or settings.llm_provider
+    prompt_spec = get_prompt_spec(prompt_version or settings.llm_prompt_version)
     provider: LLMProvider = create_provider(
-        settings.model_copy(update={"llm_provider": requested_provider})
+        settings.model_copy(
+            update={
+                "llm_provider": requested_provider,
+                "llm_prompt_version": prompt_spec.key,
+            }
+        )
     )
     provider_health = await provider.health()
     ai_available = provider_health.ok
@@ -355,6 +429,7 @@ async def evaluate_dataset(
                 "artifact_dir": str(Path(tmp) / "artifacts"),
                 "app_env": "test",
                 "llm_provider": requested_provider,
+                "llm_prompt_version": prompt_spec.key,
             }
         )
         case_dirs = sorted(p for p in fixtures_root.iterdir() if p.is_dir())
@@ -388,6 +463,8 @@ async def evaluate_dataset(
                 case_id=case_id,
                 language=str(manifest.get("language", "other")),
                 split=str(manifest.get("split", "dev")),
+                locale=str(manifest.get("locale", "en")),
+                tags=[str(t) for t in manifest.get("tags", [])],
                 description=str(manifest.get("description", "")),
                 findings=static_findings,
                 rejected_candidates=scan_result.rejected_count,
@@ -419,6 +496,8 @@ async def evaluate_dataset(
                     case_id=case_id,
                     language=str(manifest.get("language", "other")),
                     split=str(manifest.get("split", "dev")),
+                    locale=str(manifest.get("locale", "en")),
+                    tags=[str(t) for t in manifest.get("tags", [])],
                     description=str(manifest.get("description", "")),
                     findings=combined,
                     rejected_candidates=scan_result.rejected_count + ai_result.rejected_count,
@@ -427,14 +506,21 @@ async def evaluate_dataset(
                     partial=snapshot.partial or ai_result.partial,
                     partial_reasons=sorted({*snapshot.partial_reasons, *ai_result.partial_reasons}),
                     latency_ms=(time.perf_counter() - ai_started) * 1000 + scan_elapsed,
+                    ai_latency_ms=(time.perf_counter() - ai_started) * 1000,
                     ai_status=str(ai_result.coverage.get("status", "unknown")),
                     ai_agents={
                         r.agent: {
                             "status": r.status,
                             "model": r.model,
                             "model_digest": r.model_digest,
+                            "prompt_version": r.prompt_version,
+                            "prompt_hash": r.prompt_hash,
                             "error_code": r.error_code,
                             "candidate_count": r.candidate_count,
+                            "input_token_estimate": r.input_token_estimate,
+                            "output_token_estimate": r.output_token_estimate,
+                            "schema_failure_count": r.schema_failure_count,
+                            "validation_error_count": r.validation_error_count,
                         }
                         for r in ai_result.agents
                     },
@@ -467,6 +553,17 @@ async def evaluate_dataset(
             "available": ai_available,
             "health_detail": provider_health.detail,
         },
+        "prompt": {
+            "key": prompt_spec.key,
+            "version": prompt_spec.version,
+            "hash": prompt_digest(prompt_spec.key),
+        },
+        "graph_version": GRAPH_VERSION,
+        "triage_policy": {
+            "mode": "human_only",
+            "ai_suggestions_advisory": True,
+            "note": "AI suggestions never set final human triage decisions.",
+        },
         "static_only": static_metrics,
         "static_plus_ai": None,
         "comparison": None,
@@ -491,6 +588,7 @@ async def evaluate_dataset(
             "reason": provider_health.detail,
             "provider": requested_provider,
             "model": model_name,
+            "failure_modes": {"provider_unavailable": 1},
         }
     report["invariants"] = check_invariants(report)
     return report
@@ -548,8 +646,12 @@ def write_report(report: dict[str, Any], results_dir: Path) -> Path:
     results_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     provider = report["model"]["provider"]
-    path = results_dir / f"eval-{provider}-{report['dataset_version']}-{stamp}.json"
-    path.write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf-8")
-    latest = results_dir / f"latest-{provider}-{report['dataset_version']}.json"
-    latest.write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf-8")
+    prompt_key = str(report.get("prompt", {}).get("key", "v1"))
+    path = results_dir / f"eval-{provider}-{report['dataset_version']}-{prompt_key}-{stamp}.json"
+    payload = json.dumps(report, indent=2, sort_keys=True)
+    path.write_text(payload, encoding="utf-8")
+    latest = results_dir / f"latest-{provider}-{report['dataset_version']}-{prompt_key}.json"
+    latest.write_text(payload, encoding="utf-8")
+    legacy_latest = results_dir / f"latest-{provider}-{report['dataset_version']}.json"
+    legacy_latest.write_text(payload, encoding="utf-8")
     return path

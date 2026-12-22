@@ -312,6 +312,44 @@
           "legendFormat": "timeouts {{provider}}"
         }
       ]
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Estimated LLM token usage by provider and direction",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 64
+      },
+      "targets": [
+        {
+          "expr": "sum by (provider, direction) (rate(reviewlens_llm_tokens_total[10m]))",
+          "legendFormat": "{{provider}} {{direction}}"
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "LLM schema failures and AI validation rejections",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 64
+      },
+      "targets": [
+        {
+          "expr": "sum by (provider, agent) (increase(reviewlens_llm_schema_failures_total[15m]))",
+          "legendFormat": "schema {{provider}}/{{agent}}"
+        },
+        {
+          "expr": "sum by (agent) (increase(reviewlens_ai_validation_errors_total[15m]))",
+          "legendFormat": "validation {{agent}}"
+        }
+      ]
     }
   ]
 }
